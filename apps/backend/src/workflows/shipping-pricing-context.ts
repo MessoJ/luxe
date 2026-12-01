@@ -1,0 +1,52 @@
+import {
+  calculateShippingOptionsPricesWorkflow,
+  listShippingOptionsForCartWithPricingWorkflow,
+} from "@medusajs/medusa/core-flows"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { StepResponse } from "@medusajs/framework/workflows-sdk"
+
+async function getCartItemTotal(
+  cartId: string,
+  container: MedusaContainer
+) {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: carts } = await query.graph({
+    entity: "cart",
+    filters: { id: cartId },
+    fields: ["id", "item_total"],
+  })
+  const cart = carts[0]
+
+  if (!cart) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Cart "${cartId}" was not found while calculating shipping.`
+    )
+  }
+
+  const itemTotal = Number(cart.item_total)
+  if (!Number.isFinite(itemTotal) || itemTotal < 0) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "The cart's discounted tax-inclusive item total is invalid."
+    )
+  }
+
+  return itemTotal
+}
+
+const setShippingPricingContext = async (
+  { input }: { input: { cart_id: string } },
+  { container }: { container: MedusaContainer }
+) =>
+  new StepResponse({
+    luxe_cart_item_total: await getCartItemTotal(input.cart_id, container),
+  })
+
+calculateShippingOptionsPricesWorkflow.hooks.setCalculatedShippingPricingContext(
+  setShippingPricingContext
+)
+listShippingOptionsForCartWithPricingWorkflow.hooks.setCalculatedShippingPricingContext(
+  setShippingPricingContext
+)
