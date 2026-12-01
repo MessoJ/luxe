@@ -1,0 +1,31 @@
+{
+  "name": "luxe-lace",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "pnpm -r dev",
+    "build": "pnpm -r build",
+    "start": "turbo start",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "typecheck": "pnpm --filter @dtc/backend exec tsc --noEmit && pnpm --filter @dtc/storefront exec tsc --noEmit",
+    "test:e2e": "playwright test",
+    "check:no-mocks": "bash scripts/check-no-mocks.sh",
+    "backend:seed": "turbo seed --filter=@dtc/backend",
+    "backend:dev": "turbo dev --filter=@dtc/backend",
+    "storefront:dev": "turbo dev --filter=@dtc/storefront"
+  },
+  "devDependencies": {
+    "@medusajs/eslint-plugin": "2.23.1",
+    "@playwright/test": "1.65.1",
+    "eslint": "^9.39.4",
+    "jiti": "^2.7.0",
+    "prettier": "^3.2.5",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "turbo": "^2.0.14"
+  }
+}
