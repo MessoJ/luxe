@@ -63,3 +63,49 @@ Add a small, read-only widget to Medusa Admin's order detail view showing:
 Phase 5 launch is blocked until the widget reads these values from the order's
 Medusa metadata/fulfillment data and displays them for existing and newly
 created orders. This is an Admin extension, not a separate Admin application.
+
+## Proposed Phase 4 lookbook stage
+
+Use the structure in `stage-phone-tabs-sizes`, `lookbook-mobile-stage-controls`,
+and `lookbook-desktop-stage` as references for a lookbook stage with:
+
+- Category pills.
+- Previous/next arrows and neighboring product cards.
+- A bottom stage bar with the active piece name, price, size picker, and Add to
+  bag action. Bra pieces use a two-step Band × Cup picker.
+- An optional faint brand wordmark behind the model.
+
+These are structural references only. Use the approved tokens in
+`docs/design-spec.md`; do not adopt the references' navy, gold, lavender, or
+other colors. This proposal is pending owner approval.
+
+## Proposed Phase 4 cart drawer upgrade
+
+Use `bag-drawer-mobile` and `bag-drawer-desktop` as structural references for a
+cart drawer upgrade with:
+
+- A free-standard-delivery progress bar calculated from the discounted,
+  tax-inclusive subtotal against KES 5,000. Below the threshold, its wording is
+  `KES X away from free standard delivery`. Do not say `free shipping included`:
+  Rush and Fargo Standard Upcountry are excluded from the offer.
+- A `Complete the look` row sourced from the Looks module, plus category-pair
+  suggestions sourced through the Store API. Do not hardcode suggested products
+  or category pairs.
+- An arrival estimate derived from the selected delivery method's cutoff and
+  transit time.
+- A `Shipping calculated at checkout` note.
+
+This proposal is pending owner approval.
+
+## Proposed Phase 6 announcement bar
+
+Implement the announcement bar as a Content Block with the copy
+`Free standard delivery over KES 5,000`. Do not hardcode the announcement in the
+storefront. This proposal is pending owner approval.
+
+## Phase 8 candidate: virtual try-on
+
+Virtual try-on is out of scope for the current phases. Consider it only as a
+Phase 8 candidate, and only if the owner supplies garment imagery aligned for
+the try-on experience. This is a candidate for discussion, not an approved
+commitment.
