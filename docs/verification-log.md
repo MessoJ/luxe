@@ -453,12 +453,19 @@ Verified against npm registry metadata and the official Lighthouse overview befo
   Final result: 6/6 Axe tests pass across search, catalog, and PDP on 390x844
   and 1440x900.
 - Synthetic confirmed-order fixture: the live Store API has 15 seeded products
-  and only `pp_luxe-paystack_paystack` is configured. The fixture successfully
-  created a cart and Paystack payment session, but completion returned
-  `No shipping method selected but the cart contains items that require
-  shipping.` The live `/store/shipping-options` result is empty because the
-  current database has no seeded live fulfillment/shipping method for the
-  fixture cart. Therefore the `E2E_CONFIRMED_ORDER_ID` skip remains removed
-  from the test, but the fixture test is currently failing rather than silently
-  skipped. Owner shipping seed configuration is required to complete this fixture.
-- Phase 3 remains unsigned. Phase 4 has not started.
+  and `pp_luxe-paystack_paystack` is configured. Shipping zones and the
+  Nairobi Doorstep Rider option were reconciled through the approved seed
+  script. The confirmed-order browser fixture now uses Medusa Admin
+  draft-order conversion through the real API, with an in-stock Store API
+  variant and the dynamic sales channel/shipping option; no environment
+  `E2E_CONFIRMED_ORDER_ID` skip remains.
+- The full Playwright suite passed 40/40 at 390x844 and 1440x900 with zero
+  skips. The confirmed-order page passed both viewports and loaded its product
+  image.
+- Latest Lighthouse after navbar search isolation: catalog 44/100,
+  search 55/100, and PDP 72/100 with TBT 580 ms. Final three-run medians
+  remain below the catalog/search/PDP Performance >=90 gate.
+- Backend HTTP integration suites passed; lint, typecheck, unit suites,
+  check:no-mocks, and all Axe specs passed.
+- Phase 3 remains unsigned until Lighthouse Performance reaches 90 on catalog,
+  search, and PDP. Phase 4 has not started.

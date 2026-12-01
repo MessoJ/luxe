@@ -7,9 +7,9 @@ import { StoreRegion } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CartButton from "@modules/layout/components/cart-button"
 import MobileDock from "@modules/layout/components/mobile-dock"
-import Search from "@modules/layout/components/search"
 import SideMenu from "@modules/layout/components/side-menu"
 import { Heart } from "lucide-react"
+import { Search as SearchIcon } from "lucide-react"
 
 export default async function Nav() {
   const [regions, locales, currentLocale] = await Promise.all([
@@ -48,7 +48,13 @@ export default async function Nav() {
                   currentLocale={currentLocale}
                 />
               </div>
-              <Search />
+              <LocalizedClientLink
+                href="/search"
+                aria-label="Search"
+                className="flex size-11 items-center justify-center rounded-pill text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-ink"
+              >
+                <SearchIcon size={20} aria-hidden="true" />
+              </LocalizedClientLink>
               <LocalizedClientLink
                 href="/saved"
                 aria-label="Saved"

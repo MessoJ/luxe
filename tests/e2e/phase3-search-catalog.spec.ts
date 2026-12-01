@@ -492,7 +492,7 @@ test.describe("Phase 3 search and catalog", () => {
     const searchInput = page.getByRole("searchbox", { name: "Search products" })
     await searchInput.focus()
     await expect(searchInput).toBeFocused()
-    await page.keyboard.type(searchProduct.title)
+    await page.keyboard.type(searchProduct.title, { delay: 50 })
     await expect(
       page.getByRole("link", { name: `View ${searchProduct.title}` }),
     ).toBeVisible({ timeout: 30_000 })

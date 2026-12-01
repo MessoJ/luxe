@@ -188,125 +188,122 @@ async function createConfirmedOrder(request: APIRequestContext) {
   if (!variant) {
     throw new Error("The synthetic confirmed-order fixture needs an in-stock variant.");
   }
+  const email = process.env.LOCAL_OWNER_EMAIL;
+  const password = process.env.LOCAL_OWNER_PASSWORD;
+  if (!email || !password) {
+    throw new Error("Local owner credentials are required for draft-order fixtures.");
+  }
 
-  const cartResponse = await request.post(`${backendUrl}/store/carts`, {
-    headers: storeHeaders(),
-    data: { region_id: regionId, email: "e2e-confirmed@example.com" },
+  const authResponse = await request.post(`${backendUrl}/auth/user/emailpass`, {
+    data: { email, password },
   });
-  expect(cartResponse.ok()).toBeTruthy();
-  const cartBody = await cartResponse.json();
-  const cartId = cartBody.cart?.id as string | undefined;
-  if (!cartId) {
-    throw new Error("The Store API did not create the synthetic fixture cart.");
+  expect(authResponse.ok()).toBeTruthy();
+  const authBody = await authResponse.json();
+  const token = authBody.token as string | undefined;
+  if (!token) {
+    throw new Error("The owner fixture login did not return a JWT.");
+  }
+  const adminHeaders = { authorization: `Bearer ${token}` };
+
+  const salesChannelsResponse = await request.get(
+    `${backendUrl}/admin/sales-channels`,
+    { headers: adminHeaders },
+  );
+  expect(salesChannelsResponse.ok()).toBeTruthy();
+  const salesChannelsBody = await salesChannelsResponse.json();
+  const salesChannel = salesChannelsBody.sales_channels?.find(
+    (candidate: { is_disabled?: boolean }) => !candidate.is_disabled,
+  ) as { id: string } | undefined;
+  if (!salesChannel?.id) {
+    throw new Error("The synthetic fixture could not find an enabled sales channel.");
   }
 
-  const lineResponse = await request.post(
-    `${backendUrl}/store/carts/${cartId}/line-items`,
-    {
-      headers: storeHeaders(),
-      data: { variant_id: variant.id, quantity: 1 },
-    },
+  const shippingOptionsResponse = await request.get(
+    `${backendUrl}/admin/shipping-options`,
+    { headers: adminHeaders },
   );
-  expect(lineResponse.ok()).toBeTruthy();
-
-  const addressResponse = await request.post(
-    `${backendUrl}/store/carts/${cartId}`,
-    {
-      headers: storeHeaders(),
-      data: {
-        shipping_address: {
-          first_name: "Synthetic",
-          last_name: "Customer",
-          address_1: "1 Test Lane",
-          city: "Nairobi",
-          province: "Nairobi",
-          country_code: "ke",
-          postal_code: "00100",
-          phone: "+254700000000",
-        },
-        billing_address: {
-          first_name: "Synthetic",
-          last_name: "Customer",
-          address_1: "1 Test Lane",
-          city: "Nairobi",
-          province: "Nairobi",
-          country_code: "ke",
-          postal_code: "00100",
-          phone: "+254700000000",
-        },
-      },
-    },
-  );
-  expect(addressResponse.ok()).toBeTruthy();
-
-  const optionsResponse = await request.get(
-    `${backendUrl}/store/shipping-options?cart_id=${cartId}`,
-    { headers: storeHeaders() },
-  );
-  expect(optionsResponse.ok()).toBeTruthy();
-  const optionsBody = await optionsResponse.json();
-  const shippingOption = optionsBody.shipping_options?.[0] as
-    | { id: string }
-    | undefined;
-  if (shippingOption?.id) {
-    const shippingResponse = await request.post(
-      `${backendUrl}/store/carts/${cartId}/shipping-methods`,
-      {
-        headers: storeHeaders(),
-        data: { option_id: shippingOption.id },
-      },
-    );
-    expect(shippingResponse.ok()).toBeTruthy();
+  expect(shippingOptionsResponse.ok()).toBeTruthy();
+  const shippingOptionsBody = await shippingOptionsResponse.json();
+  const shippingOption = shippingOptionsBody.shipping_options?.find(
+    (candidate: { name?: string }) =>
+      candidate.name === "Nairobi Doorstep Rider (Standard)",
+  ) as { id: string } | undefined;
+  if (!shippingOption?.id) {
+    throw new Error("The synthetic fixture could not find the Nairobi standard shipping option.");
   }
 
-  const paymentCollectionResponse = await request.post(
-    `${backendUrl}/store/payment-collections`,
-    {
-      headers: storeHeaders(),
-      data: { cart_id: cartId },
-    },
-  );
-  expect(paymentCollectionResponse.ok()).toBeTruthy();
-  const paymentCollectionBody = await paymentCollectionResponse.json();
-  const paymentCollectionId =
-    paymentCollectionBody.payment_collection?.id as string | undefined;
-  if (!paymentCollectionId) {
-    throw new Error("The Store API did not create a synthetic payment collection.");
-  }
-
-  const sessionResponse = await request.post(
-    `${backendUrl}/store/payment-collections/${paymentCollectionId}/payment-sessions`,
-    {
-      headers: storeHeaders(),
-      data: {
-        provider_id: "pp_luxe-paystack_paystack",
-        data: {
-          cart_id: cartId,
-          email: "e2e-confirmed@example.com",
-          callback_url: `${storefrontUrl}/ke/order`,
+  const draftResponse = await request.post(`${backendUrl}/admin/draft-orders`, {
+    headers: adminHeaders,
+    data: {
+      sales_channel_id: salesChannel.id,
+      email: "e2e-confirmed@example.com",
+      region_id: regionId,
+      currency_code: "kes",
+      shipping_methods: [
+        {
+          name: "Nairobi Doorstep Rider (Standard)",
+          shipping_option_id: shippingOption.id,
+          amount: 300,
+          data: { method_code: "nairobi-doorstep-standard" },
         },
+      ],
+      shipping_address: {
+        first_name: "Synthetic",
+        last_name: "Customer",
+        address_1: "1 Test Lane",
+        city: "Westlands",
+        country_code: "ke",
+        province: "ke-30",
+        postal_code: "00100",
+        phone: "+254700000000",
       },
+      billing_address: {
+        first_name: "Synthetic",
+        last_name: "Customer",
+        address_1: "1 Test Lane",
+        city: "Westlands",
+        country_code: "ke",
+        province: "ke-30",
+        postal_code: "00100",
+        phone: "+254700000000",
+      },
+      items: [
+        {
+          title: "Synthetic Confirmed Product",
+          variant_id: variant.id,
+          unit_price: variant.calculated_price?.calculated_amount ?? 2200,
+          quantity: 1,
+        },
+      ],
     },
-  );
-  if (!sessionResponse.ok()) {
+  });
+  if (!draftResponse.ok()) {
     throw new Error(
-      `Synthetic payment session failed (${sessionResponse.status()}): ${await sessionResponse.text()}`,
+      `Synthetic draft order failed (${draftResponse.status()}): ${await draftResponse.text()}`,
     );
+  }
+  const draftBody = await draftResponse.json();
+  const draftOrderId = draftBody.draft_order?.id as string | undefined;
+  if (!draftOrderId) {
+    throw new Error("The Admin API did not create the synthetic draft order.");
   }
 
-  const completeResponse = await request.post(
-    `${backendUrl}/store/carts/${cartId}/complete`,
-    { headers: storeHeaders(), data: {} },
+  const convertResponse = await request.post(
+    `${backendUrl}/admin/draft-orders/${draftOrderId}/convert-to-order`,
+    { headers: adminHeaders, data: {} },
   );
-  if (!completeResponse.ok()) {
+  if (!convertResponse.ok()) {
     throw new Error(
-      `Synthetic cart completion failed (${completeResponse.status()}): ${await completeResponse.text()}`,
+      `Synthetic draft conversion failed (${convertResponse.status()}): ${await convertResponse.text()}`,
     );
   }
-  const completeBody = await completeResponse.json();
-  const orderId = completeBody.order?.id as string | undefined;
-  if (!orderId) {
-    throw new Error("The Store API did not complete the synthetic confirmed order.");
+  const convertedBody = await convertResponse.json();
+  const orderId =
+    convertedBody.order?.id ??
+    convertedBody.draft_order?.order_id ??
+    convertedBody.id;
+  if (typeof orderId !== "string") {
+    throw new Error("The Admin API did not return a confirmed synthetic order ID.");
   }
   return orderId;
 }

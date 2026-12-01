@@ -279,6 +279,7 @@ function SearchResults({ currencyCode }: { currencyCode: string }) {
                   ) : null}
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col justify-center">
+                  <span className="sr-only">View </span>
                   <span className="line-clamp-2 text-[15px] font-semibold leading-[22px] text-ink">
                     {hit.title}
                   </span>
