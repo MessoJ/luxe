@@ -26,42 +26,35 @@ export default function SavedPieces({
   initialWishlist: WishlistItem[]
   isLoggedIn: boolean
 }) {
-  const [wishlist, setWishlist] = useState(initialWishlist)
-  const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [loaded, setLoaded] = useState(isLoggedIn)
-
-  useEffect(() => {
+  const [wishlist, setWishlist] = useState(() => {
     if (isLoggedIn) {
-      setWishlist(initialWishlist)
-      setLoaded(true)
-      return
+      return initialWishlist
     }
-
+    if (typeof window === "undefined") {
+      return []
+    }
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]") as unknown
       if (!Array.isArray(saved) || saved.some((id) => typeof id !== "string")) {
-        throw new Error("Saved pieces could not be read.")
+        return []
       }
-      setWishlist(
-        (saved as string[]).map((product_id) => ({
-          id: product_id,
-          product_id,
-          variant_id: null,
-        })),
-      )
-      setLoaded(true)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Saved pieces could not be read.")
-      setLoaded(true)
+      return (saved as string[]).map((product_id) => ({
+        id: product_id,
+        product_id,
+        variant_id: null,
+      }))
+    } catch {
+      return []
     }
-  }, [initialWishlist, isLoggedIn])
+  })
+  const [products, setProducts] = useState<HttpTypes.StoreProduct[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const loaded = true
 
   useEffect(() => {
     let active = true
     const ids = wishlist.map((item) => item.product_id)
     if (!ids.length) {
-      setProducts([])
       return
     }
     void listProductsByIds({ countryCode, productIds: ids })

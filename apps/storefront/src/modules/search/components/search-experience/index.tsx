@@ -261,7 +261,6 @@ function SearchResults({ currencyCode }: { currencyCode: string }) {
           return (
             <li key={hit.objectID}>
               <LocalizedClientLink
-                aria-label={`View ${hit.title ?? "piece"}`}
                 className="flex min-h-[72px] gap-4 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                 href={hit.handle ? `/products/${hit.handle}` : "/store"}
                 data-product-id={hit.objectID}
@@ -333,38 +332,28 @@ export default function SearchExperience({
     setInputState({ query, value: query })
   }
   const inputValue = inputState.value
-  const [history, setHistory] = useState<HistoryItem[]>(initialHistory)
-  const [historyError, setHistoryError] = useState<string | null>(null)
-  const [activityError, setActivityError] = useState<string | null>(null)
-  const [historyLoaded, setHistoryLoaded] = useState(isLoggedIn)
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(() => {
+  const [history, setHistory] = useState<HistoryItem[]>(() => {
     if (isLoggedIn) {
-      setHistory(initialHistory)
-      setHistoryLoaded(true)
-      return
+      return initialHistory
     }
-
+    if (typeof window === "undefined") {
+      return []
+    }
     try {
       const saved = localStorage.getItem(GUEST_HISTORY_KEY)
       const parsed = parseGuestHistory(saved ? JSON.parse(saved) : [])
-      setHistory(
-        parsed.map((value) => ({
-          id: value.toLocaleLowerCase("en-KE"),
-          query: value,
-        })),
-      )
-      setHistoryLoaded(true)
-    } catch (error) {
-      setHistoryError(
-        error instanceof Error
-          ? error.message
-          : "Saved search history could not be read.",
-      )
-      setHistoryLoaded(true)
+      return parsed.map((value) => ({
+        id: value.toLocaleLowerCase("en-KE"),
+        query: value,
+      }))
+    } catch {
+      return []
     }
-  }, [initialHistory, isLoggedIn])
+  })
+  const [historyError, setHistoryError] = useState<string | null>(null)
+  const [activityError, setActivityError] = useState<string | null>(null)
+  const historyLoaded = true
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(
     () => () => {

@@ -19,10 +19,13 @@
     "storefront:dev": "turbo dev --filter=@dtc/storefront"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@medusajs/eslint-plugin": "2.23.1",
+    "@next/bundle-analyzer": "16.4.6",
     "@playwright/test": "1.65.1",
     "eslint": "^9.39.4",
     "jiti": "^2.7.0",
+    "lighthouse": "13.6.0",
     "prettier": "^3.2.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

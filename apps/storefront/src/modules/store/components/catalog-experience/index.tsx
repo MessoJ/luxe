@@ -50,6 +50,7 @@ import { BLUR_PLACEHOLDER } from "@lib/util/image-blur"
 import { useOnline } from "@lib/hooks/use-online"
 import { convertToLocale } from "@lib/util/money"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import CatalogGrid from "@modules/store/components/catalog-grid"
 
 const GUEST_WISHLIST_KEY = "luxe.wishlist.v1"
 
@@ -304,7 +305,10 @@ function PricePill({
     max: String(currentMax),
   })
   useEffect(() => {
-    setValues({ min: String(currentMin), max: String(currentMax) })
+    const timeout = window.setTimeout(() => {
+      setValues({ min: String(currentMin), max: String(currentMax) })
+    }, 0)
+    return () => window.clearTimeout(timeout)
   }, [currentMin, currentMax])
   useEffect(() => {
     if (urlState.min !== null || urlState.max !== null) {
@@ -570,7 +574,7 @@ function ProductTile({
         {typeof currentPrice === "number" ? (
           <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
             <span
-              className={`text-[15px] font-bold leading-[22px] ${discounted ? "text-accent" : "text-ink"}`}
+              className={`text-[15px] font-bold leading-[22px] ${discounted ? "text-ink" : "text-ink"}`}
               data-testid="catalog-current-price"
             >
               {convertToLocale({
@@ -612,11 +616,15 @@ function CatalogResults({
   currencyCode,
   isLoggedIn,
   initialWishlist,
+  initialProducts,
+  searchQuery,
 }: {
   countryCode: string
   currencyCode: string
   isLoggedIn: boolean
   initialWishlist: WishlistItem[]
+  initialProducts: HttpTypes.StoreProduct[]
+  searchQuery: string
 }) {
   const { items } = useHits<CatalogHit>()
   const { status, error, refresh } = useInstantSearch()
@@ -645,45 +653,45 @@ function CatalogResults({
   )
 
   useEffect(() => {
-    if (isLoggedIn) {
-      setWishlistItems(initialWishlist)
+    if (isLoggedIn || typeof window === "undefined") {
       return
     }
-    try {
-      const parsed = parseGuestWishlist(
-        JSON.parse(localStorage.getItem(GUEST_WISHLIST_KEY) ?? "[]"),
-      )
-      setWishlistItems(
-        parsed.map((product_id) => ({
-          id: product_id,
-          product_id,
-          variant_id: null,
-        })),
-      )
-    } catch (caught) {
-      setCatalogError(
-        caught instanceof Error
-          ? caught.message
-          : "Saved items could not be read.",
-      )
-    }
+    const timeout = window.setTimeout(() => {
+      try {
+        const parsed = parseGuestWishlist(
+          JSON.parse(localStorage.getItem(GUEST_WISHLIST_KEY) ?? "[]"),
+        )
+        setWishlistItems(
+          parsed.map((product_id) => ({
+            id: product_id,
+            product_id,
+            variant_id: null,
+          })),
+        )
+      } catch (caught) {
+        setCatalogError(
+          caught instanceof Error
+            ? caught.message
+            : "Saved items could not be read.",
+        )
+      }
+    }, 0)
+    return () => window.clearTimeout(timeout)
   }, [initialWishlist, isLoggedIn])
 
   useEffect(() => {
     let active = true
     const ids = productIds ? productIds.split(",") : []
     if (!ids.length) {
-      setProducts([])
-      setReviews([])
       return
     }
-    setCatalogError(null)
     void Promise.all([
       listProductsByIds({ countryCode, productIds: ids }),
       getReviewSummaries(ids),
     ])
       .then(([nextProducts, nextReviews]) => {
         if (active) {
+          setCatalogError(null)
           setProducts(nextProducts)
           setReviews(nextReviews)
         }
@@ -861,7 +869,20 @@ function CatalogResults({
           {catalogError}
         </p>
       ) : null}
-      {status === "loading" ||
+      {!searchQuery &&
+      !urlState.size.length &&
+      !urlState.color.length &&
+      !urlState.category.length &&
+      urlState.min === null &&
+      urlState.max === null &&
+      urlState.sort === "featured" &&
+      (status === "loading" || status === "stalled") ? (
+        <CatalogGrid
+          compact
+          currencyCode={currencyCode}
+          products={initialProducts}
+        />
+      ) : status === "loading" ||
       status === "stalled" ||
       products.length < items.length ? (
         <div
@@ -936,11 +957,13 @@ export default function CatalogExperience({
   currencyCode,
   isLoggedIn,
   initialWishlist,
+  initialProducts,
 }: {
   countryCode: string
   currencyCode: string
   isLoggedIn: boolean
   initialWishlist: WishlistItem[]
+  initialProducts: HttpTypes.StoreProduct[]
 }) {
   const [searchQuery, setSearchQuery] = useQueryState(
     "q",
@@ -1033,6 +1056,8 @@ export default function CatalogExperience({
           currencyCode={currencyCode}
           initialWishlist={initialWishlist}
           isLoggedIn={isLoggedIn}
+          initialProducts={initialProducts}
+          searchQuery={query}
         />
       </InstantSearch>
     </div>

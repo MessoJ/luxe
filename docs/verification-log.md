@@ -412,3 +412,53 @@ Verified against npm registry metadata and the official Lighthouse overview befo
 - Phase 3 is **not signed off**: Lighthouse performance is below target, the full E2E run has two environment-gated order-confirmation skips, and the boxer-shorts image mismatch remains. Phase 4 has not started.
 - Lazy-loading follow-up: the catalog quick-add sheet (including Vaul and the cart sheet) now loads only after a customer opens quick-add. The production build passed, the focused search/catalog spec passed 14/14, and the full E2E run passed 32 tests with the same two environment-gated confirmation skips. The change follows https://nextjs.org/docs/app/guides/lazy-loading.
 - Latest mobile Lighthouse after lazy-loading: catalog Performance 50 and Accessibility 96 (FCP 1.0 s, LCP 5.7 s, TBT 2,800 ms, CLS 0.003, Speed Index 2.4 s); search Performance 65 and Accessibility 96 (FCP 1.0 s, LCP 4.5 s, TBT 810 ms, CLS 0, Speed Index 1.1 s). Catalog Performance remains 40 points below the required threshold; search remains 25 points below it. Neither page passes the Phase 3 Lighthouse gate.
+
+## Phase 3 commitment and production gate follow-up (2026-12-01)
+
+- Commits created: `26927ab` workspace setup, `308bb38` Playwright coverage,
+  `fea6710` storefront, `232c8e6` backend, and `0032a01` docs.
+- `.env`, `.env.local`, `node_modules`, `.next`, `.medusa`, TypeScript build
+  metadata, and test/build output are ignored and were not committed.
+- Production build passed for the latest source. `pnpm lint` passed with no
+  backend or storefront warnings after the React effect and Medusa step-ID fixes.
+- Seed-media dimensions: all nine JPEG files under `assets/seed-media/` are
+  1856x2304 at 300 DPI; individual sizes range from 2.2 MB to 3.0 MB. They
+  are oversized originals for tile/PDP delivery. `next/image` serves modern
+  response formats and dimensions in production, but future admin uploads need
+  server-side resize and WebP/AVIF derivation so original quality is retained
+  and only delivery derivatives are resized.
+- Bundle analyzer: `@next/bundle-analyzer@16.4.6` was installed and verified
+  against npm and Next.js documentation. The webpack report was generated
+  successfully (`nodejs.html` 1.4 MB, `edge.html` 292 KB); the webpack build
+  also attempted Google Fonts and failed network fetch during that one
+  run, after report generation. The largest route/module areas included
+  8331.js 433 KB, 8774.js 371 KB, Adyen 489 KB, Zod 361 KB, the Medusa JS SDK
+  623 KB stat size, and `catalog-experience/index.tsx` 89 KB stat size.
+- Lighthouse three simulated-mobile runs per page:
+
+| Page | Run 1 P/A | Run 2 P/A | Run 3 P/A | Median P/A | LCP median | TBT median | CLS median |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Catalog | 41/100 | 45/100 | 48/100 | 45/100 | 6.397 s | 5,043 ms | 0.003 |
+| Search | 49/100 | 46/100 | 51/100 | 49/100 | 5.718 s | 3,194 ms | 0.000 |
+| PDP | 44/98 | 67/98 | 64/98 | 64/98 | 2.966 s | 2,452 ms | 0.000 |
+
+- Lighthouse top causes: script evaluation/main-thread work remains 6.9 s on
+  catalog and 5.2 s on search in the captured runs; `1leir3_v4kspk.js` showed
+  5982 ms of scripting on catalog and 4078 ms on search. Unused-JavaScript
+  estimates were 67 KiB for catalog and 69 KiB for search. Catalog and search
+  remain below the 90 Performance gate.
+- Axe: catalog and search passed in the 390x844 mobile project after contrast
+  and label fixes; PDP then passed after button-name and contrast fixes. The
+  desktop rerun found and fixed nested-interactive cart and side-menu markup.
+  Final result: 6/6 Axe tests pass across search, catalog, and PDP on 390x844
+  and 1440x900.
+- Synthetic confirmed-order fixture: the live Store API has 15 seeded products
+  and only `pp_luxe-paystack_paystack` is configured. The fixture successfully
+  created a cart and Paystack payment session, but completion returned
+  `No shipping method selected but the cart contains items that require
+  shipping.` The live `/store/shipping-options` result is empty because the
+  current database has no seeded live fulfillment/shipping method for the
+  fixture cart. Therefore the `E2E_CONFIRMED_ORDER_ID` skip remains removed
+  from the test, but the fixture test is currently failing rather than silently
+  skipped. Owner shipping seed configuration is required to complete this fixture.
+- Phase 3 remains unsigned. Phase 4 has not started.

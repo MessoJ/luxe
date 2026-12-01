@@ -35,7 +35,7 @@ const mutateSearchAnalyticsStep = createStep<
   { id: string; query: string; result_count: number; created_at: Date },
   AnalyticsCompensation
 >(
-  "mutate-search-query-analytics",
+  "mutate-search-analytics",
   async (
     input: AnalyticsMutationInput,
     { container }: { container: MedusaContainer },

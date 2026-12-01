@@ -48,7 +48,7 @@ export default function ProductPrice({
       ) : null}
       <span
         className={clx("text-[17px] font-bold leading-[22px]", {
-          "text-accent": isDiscounted,
+          "text-ink": isDiscounted,
         })}
         data-testid="product-price"
         data-value={currentPrice}
@@ -67,7 +67,7 @@ export default function ProductPrice({
               currency_code: selectedPrice.currency_code,
             })}
           </span>
-          <span className="rounded-pill bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent">
+          <span className="rounded-pill bg-accent-soft px-2.5 py-1 text-xs font-semibold text-ink">
             {percentageOff}% off
           </span>
         </>

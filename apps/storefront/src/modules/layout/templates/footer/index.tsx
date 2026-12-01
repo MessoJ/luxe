@@ -202,7 +202,7 @@ export default async function Footer() {
             </div>
           </div>
         </div>
-        <div className="flex w-full mb-16 justify-between text-ui-fg-muted">
+        <div className="flex w-full mb-16 justify-between text-ink-muted">
           <Text className="txt-compact-small">
             © {new Date().getFullYear()} Luxe & Lace. All rights reserved.
           </Text>

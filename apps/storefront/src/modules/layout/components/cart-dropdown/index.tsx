@@ -2,7 +2,6 @@
 
 import {
   Popover,
-  PopoverButton,
   PopoverPanel,
   Transition,
 } from "@headlessui/react"
@@ -123,13 +122,13 @@ const CartDropdown = ({
             ) : null}
           </LocalizedClientLink>
         ) : (
-          <PopoverButton className="h-full">
+          <div className="h-full">
             <LocalizedClientLink
               className="text-ink hover:text-ink-muted"
               href="/cart"
               data-testid="nav-cart-link"
             >{`Bag (${totalItems})`}</LocalizedClientLink>
-          </PopoverButton>
+          </div>
         )}
         <Transition
           show={cartDropdownOpen}

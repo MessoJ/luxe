@@ -4,6 +4,7 @@ import { notFound } from "next/navigation"
 import { retrieveCustomer } from "@lib/data/customer"
 import { listWishlistItems } from "@lib/data/wishlist"
 import { getRegion } from "@lib/data/regions"
+import { listProducts } from "@lib/data/products"
 import CatalogExperience from "@modules/store/components/catalog-experience"
 
 export const metadata: Metadata = {
@@ -25,11 +26,17 @@ export default async function StorePage(props: {
   }
 
   const initialWishlist = customer ? await listWishlistItems() : []
+  const initialCatalog = await listProducts({
+    countryCode,
+    pageParam: 1,
+    queryParams: { limit: 12 },
+  })
 
   return (
     <CatalogExperience
       countryCode={countryCode}
       currencyCode={region.currency_code}
+      initialProducts={initialCatalog.response.products}
       initialWishlist={initialWishlist}
       isLoggedIn={Boolean(customer)}
     />

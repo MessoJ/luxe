@@ -177,6 +177,140 @@ async function getCartId(page: Page) {
   return cartId;
 }
 
+async function createConfirmedOrder(request: APIRequestContext) {
+  const regionId = await getRegionId(request);
+  const product = await getProduct(request, "cloud-wireless-tshirt-bra", regionId);
+  const variant = product.variants.find(
+    (candidate) =>
+      candidate.inventory_quantity > 0 &&
+      candidate.options.every((option) => Boolean(option.value)),
+  );
+  if (!variant) {
+    throw new Error("The synthetic confirmed-order fixture needs an in-stock variant.");
+  }
+
+  const cartResponse = await request.post(`${backendUrl}/store/carts`, {
+    headers: storeHeaders(),
+    data: { region_id: regionId, email: "e2e-confirmed@example.com" },
+  });
+  expect(cartResponse.ok()).toBeTruthy();
+  const cartBody = await cartResponse.json();
+  const cartId = cartBody.cart?.id as string | undefined;
+  if (!cartId) {
+    throw new Error("The Store API did not create the synthetic fixture cart.");
+  }
+
+  const lineResponse = await request.post(
+    `${backendUrl}/store/carts/${cartId}/line-items`,
+    {
+      headers: storeHeaders(),
+      data: { variant_id: variant.id, quantity: 1 },
+    },
+  );
+  expect(lineResponse.ok()).toBeTruthy();
+
+  const addressResponse = await request.post(
+    `${backendUrl}/store/carts/${cartId}`,
+    {
+      headers: storeHeaders(),
+      data: {
+        shipping_address: {
+          first_name: "Synthetic",
+          last_name: "Customer",
+          address_1: "1 Test Lane",
+          city: "Nairobi",
+          province: "Nairobi",
+          country_code: "ke",
+          postal_code: "00100",
+          phone: "+254700000000",
+        },
+        billing_address: {
+          first_name: "Synthetic",
+          last_name: "Customer",
+          address_1: "1 Test Lane",
+          city: "Nairobi",
+          province: "Nairobi",
+          country_code: "ke",
+          postal_code: "00100",
+          phone: "+254700000000",
+        },
+      },
+    },
+  );
+  expect(addressResponse.ok()).toBeTruthy();
+
+  const optionsResponse = await request.get(
+    `${backendUrl}/store/shipping-options?cart_id=${cartId}`,
+    { headers: storeHeaders() },
+  );
+  expect(optionsResponse.ok()).toBeTruthy();
+  const optionsBody = await optionsResponse.json();
+  const shippingOption = optionsBody.shipping_options?.[0] as
+    | { id: string }
+    | undefined;
+  if (shippingOption?.id) {
+    const shippingResponse = await request.post(
+      `${backendUrl}/store/carts/${cartId}/shipping-methods`,
+      {
+        headers: storeHeaders(),
+        data: { option_id: shippingOption.id },
+      },
+    );
+    expect(shippingResponse.ok()).toBeTruthy();
+  }
+
+  const paymentCollectionResponse = await request.post(
+    `${backendUrl}/store/payment-collections`,
+    {
+      headers: storeHeaders(),
+      data: { cart_id: cartId },
+    },
+  );
+  expect(paymentCollectionResponse.ok()).toBeTruthy();
+  const paymentCollectionBody = await paymentCollectionResponse.json();
+  const paymentCollectionId =
+    paymentCollectionBody.payment_collection?.id as string | undefined;
+  if (!paymentCollectionId) {
+    throw new Error("The Store API did not create a synthetic payment collection.");
+  }
+
+  const sessionResponse = await request.post(
+    `${backendUrl}/store/payment-collections/${paymentCollectionId}/payment-sessions`,
+    {
+      headers: storeHeaders(),
+      data: {
+        provider_id: "pp_luxe-paystack_paystack",
+        data: {
+          cart_id: cartId,
+          email: "e2e-confirmed@example.com",
+          callback_url: `${storefrontUrl}/ke/order`,
+        },
+      },
+    },
+  );
+  if (!sessionResponse.ok()) {
+    throw new Error(
+      `Synthetic payment session failed (${sessionResponse.status()}): ${await sessionResponse.text()}`,
+    );
+  }
+
+  const completeResponse = await request.post(
+    `${backendUrl}/store/carts/${cartId}/complete`,
+    { headers: storeHeaders(), data: {} },
+  );
+  if (!completeResponse.ok()) {
+    throw new Error(
+      `Synthetic cart completion failed (${completeResponse.status()}): ${await completeResponse.text()}`,
+    );
+  }
+  const completeBody = await completeResponse.json();
+  const orderId = completeBody.order?.id as string | undefined;
+  if (!orderId) {
+    throw new Error("The Store API did not complete the synthetic confirmed order.");
+  }
+  return orderId;
+}
+
 async function expectImageLoaded(image: Locator) {
   await expect(image).toBeVisible();
   await expect
@@ -222,9 +356,10 @@ function formattedKes(amount: number) {
 test.describe("Phase 2 mobile and desktop checkout", () => {
   test("order confirmation displays a loaded product image", async ({
     page,
+    request,
   }, testInfo) => {
-    const orderId = process.env.E2E_CONFIRMED_ORDER_ID;
-    test.skip(!orderId, "Set E2E_CONFIRMED_ORDER_ID to a confirmed order.");
+    const orderId =
+      process.env.E2E_CONFIRMED_ORDER_ID ?? (await createConfirmedOrder(request));
 
     await page.goto(`${storefrontUrl}/ke/order/${orderId}/confirmed`);
     await expect(page.getByTestId("order-complete-container")).toBeVisible();
