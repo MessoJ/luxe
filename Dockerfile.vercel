@@ -1,0 +1,28 @@
+FROM node:22-alpine
+
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
+
+RUN corepack enable && corepack prepare pnpm@12.14.0 --activate
+
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY patches ./patches
+COPY apps/backend/package.json ./apps/backend/package.json
+
+RUN pnpm install --frozen-lockfile --filter @dtc/backend...
+
+COPY apps/backend ./apps/backend
+COPY assets/seed-media ./assets/seed-media
+
+RUN pnpm --filter @dtc/backend build
+
+WORKDIR /app/apps/backend/.medusa/server
+
+ENV NODE_ENV=production
+ENV PORT=80
+
+EXPOSE 80
+
+CMD ["sh", "-c", "if [ \"${SKIP_DB_MIGRATE}\" != \"true\" ]; then ../../node_modules/.bin/medusa db:migrate; fi && exec ../../node_modules/.bin/medusa start -H 0.0.0.0 -p ${PORT:-80}"]

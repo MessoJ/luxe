@@ -1809,3 +1809,6 @@ apps/storefront/tsconfig.json` — exit 0, no diagnostics. No tests were run
   - `pnpm --filter @dtc/storefront exec tsc --noEmit && pnpm --filter @dtc/storefront exec eslint src && pnpm --filter @dtc/storefront build` -> exited `0` (`0` errors, `19/19` static routes + dynamic routes built).
 - **Git Hygiene Check**:
   - Verified `git ls-files .env apps/backend/.env apps/storefront/.env.local` returns empty (zero secret files tracked) and verified `apps/backend/static/` test upload/derivative patterns are ignored via `.gitignore`.
+
+## 2026-12-14: Vercel Backend & Blob Storage Package Verification
+- **`@vercel/blob@2.9.0`**: Verified on npm (`npm view @vercel/blob version dist-tags --json` -> `latest: 2.9.0`) and installed into `@dtc/backend` via `pnpm --filter @dtc/backend add @vercel/blob@2.9.0`. Used per Vercel Storage skill (`vercel-storage`) for persistent media uploads (`put`, `del`) instead of ephemeral container local disk (`@medusajs/medusa/file-local`).

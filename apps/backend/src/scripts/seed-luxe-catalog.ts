@@ -214,9 +214,16 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     ]),
   ]
   const expectedAssetPrefix = `${process.env.BACKEND_URL ?? "http://localhost:9000"}/static/`
+  const usingVercelBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN)
 
   for (const filename of assetNames) {
-    if (assetUrls[filename]?.startsWith(expectedAssetPrefix)) {
+    const existingUrl = assetUrls[filename]
+    if (
+      existingUrl &&
+      (usingVercelBlob
+        ? existingUrl.includes(".blob.vercel-storage.com/")
+        : existingUrl.startsWith(expectedAssetPrefix))
+    ) {
       continue
     }
 

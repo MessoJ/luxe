@@ -18,11 +18,16 @@ if (existsSync(rootEnvPath)) {
 
 const meilisearchHost = process.env.MEILISEARCH_HOST;
 const meilisearchApiKey = process.env.MEILISEARCH_API_KEY;
+const vercelBlobToken = process.env.BLOB_READ_WRITE_TOKEN;
 const backendUrl =
   process.env.TEST_TYPE === "integration:http"
     ? `http://localhost:${process.env.PORT ?? "9000"}`
     : process.env.BACKEND_URL?.replace(/\/+$/, "");
-const meilisearchEnabled = process.env.TEST_TYPE !== "integration:http";
+const meilisearchEnabled = Boolean(
+  meilisearchHost &&
+    meilisearchApiKey &&
+    process.env.TEST_TYPE !== "integration:http",
+);
 const paystackPublicKey = process.env.PAYSTACK_PUBLIC_KEY;
 const paystackSecretKey = process.env.PAYSTACK_SECRET_KEY;
 const resendApiKey = process.env.RESEND_API_KEY;
@@ -53,19 +58,10 @@ if (Boolean(paystackPublicKey) !== Boolean(paystackSecretKey)) {
   );
 }
 
-if (!meilisearchHost) {
-  throw new MedusaError(
-    MedusaError.Types.INVALID_DATA,
-    "MEILISEARCH_HOST is required",
-  );
-}
-
-if (!meilisearchApiKey) {
-  throw new MedusaError(
-    MedusaError.Types.INVALID_DATA,
-    "MEILISEARCH_API_KEY is required",
-  );
-}
+const useSslDb =
+  Boolean(process.env.DATABASE_URL) &&
+  (process.env.DATABASE_URL!.includes("sslmode=require") ||
+    process.env.DATABASE_URL!.includes("neon.tech"));
 
 const paymentProviders = [
   ...(paystackPublicKey && paystackSecretKey
@@ -93,10 +89,14 @@ const paymentProviders = [
 
 module.exports = defineConfig({
   plugins: [
-    {
-      resolve: "@rokmohar/medusa-plugin-meilisearch",
-      options: {},
-    },
+    ...(meilisearchEnabled
+      ? [
+          {
+            resolve: "@rokmohar/medusa-plugin-meilisearch",
+            options: {},
+          },
+        ]
+      : []),
   ],
   modules: [
     { resolve: "./src/modules/luxe-admin-access" },
@@ -222,11 +222,19 @@ module.exports = defineConfig({
       resolve: "@medusajs/medusa/file",
       options: {
         providers: [
-          {
-            resolve: "@medusajs/medusa/file-local",
-            id: "local",
-            options: backendUrl ? { backend_url: `${backendUrl}/static` } : {},
-          },
+          vercelBlobToken
+            ? {
+                resolve: "./src/modules/luxe-vercel-blob-file",
+                id: "luxe-vercel-blob",
+                options: {
+                  token: vercelBlobToken,
+                },
+              }
+            : {
+                resolve: "@medusajs/medusa/file-local",
+                id: "local",
+                options: backendUrl ? { backend_url: `${backendUrl}/static` } : {},
+              },
         ],
       },
     },
@@ -263,10 +271,23 @@ module.exports = defineConfig({
   projectConfig: {
     databaseUrl: process.env.DATABASE_URL,
     redisUrl: process.env.REDIS_URL,
+    ...(useSslDb
+      ? {
+          databaseDriverOptions: {
+            connection: {
+              ssl: {
+                rejectUnauthorized: false,
+              },
+            },
+          },
+        }
+      : {}),
     http: {
-      storeCors: process.env.STORE_CORS!,
-      adminCors: process.env.ADMIN_CORS!,
-      authCors: process.env.AUTH_CORS!,
+      storeCors: process.env.STORE_CORS || storefrontBaseUrl,
+      adminCors: process.env.ADMIN_CORS || backendUrl || storefrontBaseUrl,
+      authCors:
+        process.env.AUTH_CORS ||
+        [storefrontBaseUrl, backendUrl].filter(Boolean).join(","),
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
     },
