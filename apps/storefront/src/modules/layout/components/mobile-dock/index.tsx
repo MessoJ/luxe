@@ -2,13 +2,8 @@
 
 import { usePathname } from "next/navigation"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Heart, Home, Search, UserRound } from "lucide-react"
+import { Heart, Home, Search, Store, UserRound } from "lucide-react"
 import { ReactNode } from "react"
-
-const items = [
-  { label: "Home", href: "/", Icon: Home },
-  { label: "Search", href: "/search", Icon: Search },
-] as const
 
 const MobileDock = ({ bagButton }: { bagButton: ReactNode }) => {
   const pathname = usePathname()
@@ -22,82 +17,107 @@ const MobileDock = ({ bagButton }: { bagButton: ReactNode }) => {
     return null
   }
 
+  const isActive = (href: string) =>
+    route === href || (href !== "/" && route.startsWith(`${href}/`))
+
   return (
     <nav
       aria-label="Primary navigation"
       className="fixed bottom-[calc(var(--safe-bottom)+12px)] left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 md:hidden"
     >
-      <div className="flex h-14 items-center gap-1 rounded-pill border border-line bg-surface/80 p-1.5 shadow-dock backdrop-blur-xl">
-        {items.map(({ label, href, Icon }) => {
-          const active =
-            route === href ||
-            (href !== "/" && route.startsWith(`${href}/`))
-
-          return (
-            <LocalizedClientLink
-              key={label}
-              href={href}
-              aria-label={label}
-              aria-current={active ? "page" : undefined}
-              className={`flex h-11 items-center justify-center gap-2 rounded-pill text-ink transition-colors ${
-                active
-                  ? "bg-surface px-4 shadow-card"
-                  : "w-11 hover:bg-surface/70"
-              }`}
-            >
-              <Icon size={20} aria-hidden="true" />
-              {active ? (
-                <span className="text-[13px] font-medium leading-[18px]">
-                  {label}
-                </span>
-              ) : null}
-            </LocalizedClientLink>
-          )
-        })}
+      <div className="flex h-14 items-center gap-1 rounded-pill border border-line bg-surface/85 p-1.5 shadow-dock backdrop-blur-xl">
         <LocalizedClientLink
-          href="/saved"
-          aria-label="Saved"
-          aria-current={
-            route === "/saved" || route.startsWith("/saved/")
-              ? "page"
-              : undefined
-          }
-          className={`flex h-11 items-center justify-center gap-2 rounded-pill text-ink transition-colors ${
-            route === "/saved" || route.startsWith("/saved/")
-              ? "bg-surface px-4 shadow-card"
-              : "w-11 hover:bg-surface/70"
+          href="/"
+          prefetch={false}
+          aria-label="Home"
+          aria-current={isActive("/") ? "page" : undefined}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-pill text-ink transition-colors ${
+            isActive("/") ? "bg-surface px-3.5 shadow-card" : "w-10 hover:bg-surface/70"
           }`}
         >
-          <Heart size={20} aria-hidden="true" />
-          {route === "/saved" || route.startsWith("/saved/") ? (
-            <span className="text-[13px] font-medium leading-[18px]">
+          <Home size={19} aria-hidden="true" />
+          {isActive("/") ? (
+            <span className="text-[12px] font-medium leading-[16px]">Home</span>
+          ) : null}
+        </LocalizedClientLink>
+
+        <LocalizedClientLink
+          href="/search"
+          prefetch={false}
+          aria-label="Search"
+          aria-current={isActive("/search") ? "page" : undefined}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-pill text-ink transition-colors ${
+            isActive("/search")
+              ? "bg-surface px-3.5 shadow-card"
+              : "w-10 hover:bg-surface/70"
+          }`}
+        >
+          <Search size={19} aria-hidden="true" />
+          {isActive("/search") ? (
+            <span className="text-[12px] font-medium leading-[16px]">
+              Search
+            </span>
+          ) : null}
+        </LocalizedClientLink>
+
+        <LocalizedClientLink
+          href="/store"
+          prefetch={false}
+          aria-label="Store"
+          aria-current={isActive("/store") ? "page" : undefined}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-pill transition-transform active:scale-95 ${
+            isActive("/store")
+              ? "bg-ink px-3.5 text-ink-inverse shadow-card"
+              : "w-11 bg-[#140E0C] text-[#E5C29F] shadow-card hover:bg-[#231915]"
+          }`}
+        >
+          <Store size={19} aria-hidden="true" />
+          {isActive("/store") ? (
+            <span className="text-[12px] font-medium leading-[16px]">
+              Store
+            </span>
+          ) : null}
+        </LocalizedClientLink>
+
+        <LocalizedClientLink
+          href="/saved"
+          prefetch={false}
+          aria-label="Saved"
+          aria-current={isActive("/saved") ? "page" : undefined}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-pill text-ink transition-colors ${
+            isActive("/saved")
+              ? "bg-surface px-3.5 shadow-card"
+              : "w-10 hover:bg-surface/70"
+          }`}
+        >
+          <Heart size={19} aria-hidden="true" />
+          {isActive("/saved") ? (
+            <span className="text-[12px] font-medium leading-[16px]">
               Saved
             </span>
           ) : null}
         </LocalizedClientLink>
+
         <LocalizedClientLink
           href="/account"
+          prefetch={false}
           aria-label="Profile"
-          aria-current={
-            route === "/account" || route.startsWith("/account/")
-              ? "page"
-              : undefined
-          }
-          className={`flex h-11 items-center justify-center gap-2 rounded-pill text-ink transition-colors ${
-            route === "/account" || route.startsWith("/account/")
-              ? "bg-surface px-4 shadow-card"
-              : "w-11 hover:bg-surface/70"
+          aria-current={isActive("/account") ? "page" : undefined}
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-pill text-ink transition-colors ${
+            isActive("/account")
+              ? "bg-surface px-3.5 shadow-card"
+              : "w-10 hover:bg-surface/70"
           }`}
         >
-          <UserRound size={20} aria-hidden="true" />
-          {route === "/account" || route.startsWith("/account/") ? (
-            <span className="text-[13px] font-medium leading-[18px]">
+          <UserRound size={19} aria-hidden="true" />
+          {isActive("/account") ? (
+            <span className="text-[12px] font-medium leading-[16px]">
               Profile
             </span>
           ) : null}
         </LocalizedClientLink>
       </div>
-      <div className="flex size-14 items-center justify-center rounded-pill border border-line bg-surface shadow-dock">
+      <div className="flex size-14 shrink-0 items-center justify-center rounded-pill border border-line bg-surface shadow-dock">
         {bagButton}
       </div>
     </nav>

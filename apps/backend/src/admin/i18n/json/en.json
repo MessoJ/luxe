@@ -1,0 +1,12 @@
+{
+  "login": {
+    "title": "Luxe & Lace",
+    "hint": "Sign in to manage the Luxe & Lace store"
+  },
+  "invite": {
+    "title": "Join Luxe & Lace",
+    "hint": "Create your Luxe & Lace team account",
+    "successHint": "Your Luxe & Lace Admin account is ready.",
+    "successAction": "Open Luxe & Lace Admin"
+  }
+}

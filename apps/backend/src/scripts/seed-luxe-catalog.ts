@@ -21,13 +21,20 @@ import {
   updateServiceZonesWorkflow,
   uploadFilesWorkflow,
   updateProductsWorkflow,
+  updateInventoryLevelsWorkflow,
   updateStockLocationsWorkflow,
   updateStoresWorkflow,
   updateRegionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { LUXE_PAYSTACK_PROVIDER_ID } from "../modules/luxe-paystack/constants"
+import { LUXE_DARAJA_PROVIDER_ID } from "../modules/luxe-daraja/constants"
 import { LUXE_LOOKS_MODULE } from "../modules/luxe-looks/constants"
 import type LuxeLooksModuleService from "../modules/luxe-looks/service"
+import { LUXE_STOREFRONT_SETTINGS_MODULE } from "../modules/luxe-storefront-settings/constants"
+import type LuxeStorefrontSettingsService from "../modules/luxe-storefront-settings/service"
+import { LUXE_CONTENT_BLOCKS_MODULE } from "../modules/luxe-content-blocks/constants"
+import type LuxeContentBlocksService from "../modules/luxe-content-blocks/service"
+import { DEFAULT_STOREFRONT_SETTINGS } from "../data/luxe-storefront-settings"
 import {
   LUXE_CATALOG,
   LUXE_CATALOG_CATEGORIES,
@@ -107,7 +114,21 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
 
-  if (process.env.PAYSTACK_PUBLIC_KEY && process.env.PAYSTACK_SECRET_KEY) {
+  const configuredPaymentProviderIds = [
+    ...(process.env.PAYSTACK_PUBLIC_KEY && process.env.PAYSTACK_SECRET_KEY
+      ? [LUXE_PAYSTACK_PROVIDER_ID]
+      : []),
+    ...(process.env.DARAJA_CONSUMER_KEY &&
+    process.env.DARAJA_CONSUMER_SECRET &&
+    process.env.DARAJA_SHORTCODE &&
+    process.env.DARAJA_PASSKEY &&
+    process.env.DARAJA_CALLBACK_URL &&
+    process.env.DARAJA_TRANSACTION_TYPE &&
+    process.env.DARAJA_ENVIRONMENT
+      ? [LUXE_DARAJA_PROVIDER_ID]
+      : []),
+  ]
+  if (configuredPaymentProviderIds.length > 0) {
     const { data: regions } = await query.graph({
       entity: "region",
       fields: ["id", "name", "currency_code", "payment_providers.id"],
@@ -118,42 +139,47 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     if (!kenyaRegion) {
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
-        "The Kenya/KES region is required to enable Paystack.",
+        "The Kenya/KES region is required to enable configured payment providers.",
       )
     }
 
     const providerIds = (kenyaRegion.payment_providers ?? []).flatMap(
       (provider) => (provider?.id ? [provider.id] : []),
     )
-    if (
-      providerIds.length !== 1 ||
-      providerIds[0] !== LUXE_PAYSTACK_PROVIDER_ID
-    ) {
+    const nextProviderIds = [
+      ...new Set([...providerIds, ...configuredPaymentProviderIds]),
+    ]
+    if (nextProviderIds.length !== providerIds.length) {
       await updateRegionsWorkflow(container).run({
         input: {
           selector: { id: kenyaRegion.id },
-          update: { payment_providers: [LUXE_PAYSTACK_PROVIDER_ID] },
+          update: { payment_providers: nextProviderIds },
         },
       })
-      logger.info("Linked the Paystack test provider to the Kenya/KES region.")
+      logger.info(
+        "Linked configured payment providers to the Kenya/KES region.",
+      )
     }
   }
 
-  const [{ data: stores }, { data: salesChannels }, { data: shippingProfiles }] =
-    await Promise.all([
-      query.graph({
-        entity: "store",
-        fields: ["id", "metadata"],
-      }),
-      query.graph({
-        entity: "sales_channel",
-        fields: ["id", "name"],
-      }),
-      query.graph({
-        entity: "shipping_profile",
-        fields: ["id", "name"],
-      }),
-    ])
+  const [
+    { data: stores },
+    { data: salesChannels },
+    { data: shippingProfiles },
+  ] = await Promise.all([
+    query.graph({
+      entity: "store",
+      fields: ["id", "metadata"],
+    }),
+    query.graph({
+      entity: "sales_channel",
+      fields: ["id", "name"],
+    }),
+    query.graph({
+      entity: "shipping_profile",
+      fields: ["id", "name"],
+    }),
+  ])
 
   const store = stores[0]
   const salesChannel =
@@ -174,7 +200,19 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   )
     ? storeMetadata.luxe_seed_assets
     : {}
-  const assetNames = [...new Set(LUXE_CATALOG.map((product) => product.image))]
+  const assetNames = [
+    ...new Set([
+      ...LUXE_CATALOG.map((product) => product.image),
+      ...LUXE_APPROVED_LOOKS.map((look) => look.hero_image_asset),
+      ...LUXE_APPROVED_LOOKS.flatMap((look) =>
+        Object.values(look.color_image_assets),
+      ),
+      "category-bras-editorial.jpeg",
+      "category-lingerie-editorial.jpeg",
+      "category-sleepwear-editorial.jpeg",
+      "editorial-new-arrivals.jpeg",
+    ]),
+  ]
   const expectedAssetPrefix = `${process.env.BACKEND_URL ?? "http://localhost:9000"}/static/`
 
   for (const filename of assetNames) {
@@ -219,12 +257,46 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     })
   }
 
+  const categoryMetadataByHandle: Record<
+    string,
+    { image: string; subtitle: string }
+  > = {
+    bras: {
+      image: "category-bras-editorial.jpeg",
+      subtitle: "Everyday comfort, elevated.",
+    },
+    lingerie: {
+      image: "category-lingerie-editorial.jpeg",
+      subtitle: "Delicate lace. Timeless allure.",
+    },
+    sleepwear: {
+      image: "category-sleepwear-editorial.jpeg",
+      subtitle: "Soft silk & breathable lounge.",
+    },
+    panties: {
+      image: "seamless-panties-bikini.jpeg",
+      subtitle: "Zero-VPL second-skin fit.",
+    },
+    essentials: {
+      image: "boob-tape-kit.jpeg",
+      subtitle: "Invisible support for any neckline.",
+    },
+    "period-care-packages": {
+      image: "period-care-package.jpeg",
+      subtitle: "Thoughtful comfort & care.",
+    },
+    "other-packages": {
+      image: "gstring-gift-package.jpeg",
+      subtitle: "Curated sets ready to gift.",
+    },
+  }
+
   const categoryHandles = LUXE_CATALOG_CATEGORIES.map(
     (category) => category.handle,
   )
   const { data: existingCategories } = await query.graph({
     entity: "product_category",
-    fields: ["id", "handle"],
+    fields: ["id", "handle", "metadata"],
     filters: { handle: categoryHandles },
   })
   const existingCategoryHandles = new Set(
@@ -237,13 +309,45 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   if (missingCategories.length) {
     await createProductCategoriesWorkflow(container).run({
       input: {
-        product_categories: missingCategories.map((category) => ({
-          name: category.name,
-          handle: category.handle,
-          is_active: true,
-        })),
+        product_categories: missingCategories.map((category) => {
+          const meta = categoryMetadataByHandle[category.handle]
+          return {
+            name: category.name,
+            handle: category.handle,
+            is_active: true,
+            metadata: meta
+              ? {
+                  thumbnail_url: assetUrls[meta.image] ?? null,
+                  subtitle: meta.subtitle,
+                }
+              : undefined,
+          }
+        }),
       },
     })
+  }
+
+  const productModuleService = container.resolve(Modules.PRODUCT)
+  for (const existingCategory of existingCategories) {
+    const meta = categoryMetadataByHandle[existingCategory.handle]
+    if (!meta) continue
+    const expectedThumbnail = assetUrls[meta.image] ?? null
+    const currentMeta = (existingCategory.metadata ?? {}) as Record<
+      string,
+      unknown
+    >
+    if (
+      currentMeta.thumbnail_url !== expectedThumbnail ||
+      currentMeta.subtitle !== meta.subtitle
+    ) {
+      await productModuleService.updateProductCategories(existingCategory.id, {
+        metadata: {
+          ...currentMeta,
+          thumbnail_url: expectedThumbnail,
+          subtitle: meta.subtitle,
+        },
+      })
+    }
   }
 
   const { data: categories } = await query.graph({
@@ -377,7 +481,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   let deliverySet = existingLocations[0]?.fulfillment_sets
     ?.filter((set) => set != null)
     .find(
-    (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping"
+      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping",
     )
   if (!deliverySet) {
     await createLocationFulfillmentSetWorkflow(container).run({
@@ -408,7 +512,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     deliverySet = locationsWithFulfillmentSets[0]?.fulfillment_sets
       ?.filter((set) => set != null)
       .find(
-      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping"
+        (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping",
       )
   }
 
@@ -421,11 +525,9 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   const deliverySetId = deliverySet.id
 
   const existingZones = deliverySet.service_zones ?? []
-  const zoneIds = new Map(
-    existingZones.map((zone) => [zone.name, zone.id]),
-  )
+  const zoneIds = new Map(existingZones.map((zone) => [zone.name, zone.id]))
   const missingZones = LUXE_SHIPPING_ZONES.filter(
-    (zone) => !zoneIds.has(`${zone.code} - ${zone.name}`)
+    (zone) => !zoneIds.has(`${zone.code} - ${zone.name}`),
   )
 
   if (missingZones.length) {
@@ -435,7 +537,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
           name: `${zone.code} - ${zone.name}`,
           fulfillment_set_id: deliverySetId,
           geo_zones: LUXE_SHIPPING_LOCATIONS.filter(
-            (location) => location.zoneCode === zone.code
+            (location) => location.zoneCode === zone.code,
           ).map((location) => ({
             type: "city" as const,
             country_code: "ke",
@@ -464,27 +566,27 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   deliverySet = locationsWithDeliveryZones[0]?.fulfillment_sets
     ?.filter((set) => set != null)
     .find(
-      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping"
+      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping",
     )
   for (const zone of LUXE_SHIPPING_ZONES) {
     const name = `${zone.code} - ${zone.name}`
     const existing = deliverySet?.service_zones?.find(
-      (serviceZone) => serviceZone.name === name
+      (serviceZone) => serviceZone.name === name,
     )
     const expectedGeoZones = LUXE_SHIPPING_LOCATIONS.filter(
-      (location) => location.zoneCode === zone.code
+      (location) => location.zoneCode === zone.code,
     )
     const actualGeoZones = existing?.geo_zones ?? []
     const actualByKey = new Map(
       actualGeoZones.map((geoZone) => [
         `${geoZone.province_code}:${geoZone.city}`,
         geoZone,
-      ])
+      ]),
     )
     const expectedKeys = new Set(
       expectedGeoZones.map(
-        (location) => `${location.provinceCode}:${location.city}`
-      )
+        (location) => `${location.provinceCode}:${location.city}`,
+      ),
     )
     const previousNairobiFallback =
       zone.code === "KE-UPCOUNTRY-OTHER"
@@ -492,15 +594,10 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
         : undefined
     const hasUnexpectedOrDuplicateGeoZones =
       actualByKey.size !== actualGeoZones.length ||
-      actualGeoZones.some(
-        (geoZone) => {
-          const key = `${geoZone.province_code}:${geoZone.city}`
-          return (
-            !expectedKeys.has(key) &&
-            key !== previousNairobiFallback
-          )
-        }
-      )
+      actualGeoZones.some((geoZone) => {
+        const key = `${geoZone.province_code}:${geoZone.city}`
+        return !expectedKeys.has(key) && key !== previousNairobiFallback
+      })
 
     if (!existing || hasUnexpectedOrDuplicateGeoZones) {
       throw new MedusaError(
@@ -513,7 +610,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
       expectedGeoZones.length !== actualGeoZones.length ||
       actualGeoZones.some(
         (geoZone) =>
-          !expectedKeys.has(`${geoZone.province_code}:${geoZone.city}`)
+          !expectedKeys.has(`${geoZone.province_code}:${geoZone.city}`),
       )
     ) {
       await updateServiceZonesWorkflow(container).run({
@@ -555,7 +652,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   deliverySet = updatedLocationsWithDeliveryZones[0]?.fulfillment_sets
     ?.filter((set) => set != null)
     .find(
-      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping"
+      (set) => set.name === "Luxe Kenya Delivery" && set.type === "shipping",
     )
   const deliveryZoneIds = new Map(
     (deliverySet?.service_zones ?? []).map((zone) => [zone.name, zone.id]),
@@ -564,10 +661,10 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   for (const zone of LUXE_SHIPPING_ZONES) {
     const name = `${zone.code} - ${zone.name}`
     const existing = deliverySet?.service_zones?.find(
-      (serviceZone) => serviceZone.name === name
+      (serviceZone) => serviceZone.name === name,
     )
     const expectedGeoZones = LUXE_SHIPPING_LOCATIONS.filter(
-      (location) => location.zoneCode === zone.code
+      (location) => location.zoneCode === zone.code,
     )
     const actualGeoZones = existing?.geo_zones ?? []
     const expectedKeys = expectedGeoZones
@@ -601,7 +698,7 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     ],
   })
   const shippingOptionsByName = new Map(
-    existingShippingOptions.map((option) => [option.name, option])
+    existingShippingOptions.map((option) => [option.name, option]),
   )
   const missingShippingOptions = LUXE_SHIPPING_METHODS.flatMap((method) => {
     const zoneName = `${method.zoneCode} - ${
@@ -715,10 +812,9 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
 
   const skuStocks = new Map(
     LUXE_CATALOG.flatMap((product) =>
-      product.variants.map((variant) => [
-        variant.sku,
-        variant.stockedQuantity,
-      ] as const),
+      product.variants.map(
+        (variant) => [variant.sku, variant.stockedQuantity] as const,
+      ),
     ),
   )
   const { data: inventoryItems } = await query.graph({
@@ -746,7 +842,12 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
   )
   const { data: existingLevels } = await query.graph({
     entity: "inventory_level",
-    fields: ["inventory_item_id", "location_id"],
+    fields: [
+      "inventory_item_id",
+      "location_id",
+      "stocked_quantity",
+      "reserved_quantity",
+    ],
     filters: {
       inventory_item_id: inventoryItems.map((item) => item.id),
       location_id: stockLocationId,
@@ -780,6 +881,40 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     })
   }
 
+  if (
+    process.env.NODE_ENV === "development" ||
+    process.env.NODE_ENV === "test"
+  ) {
+    const levelUpdates = [...skuStocks].flatMap(([sku, stocked_quantity]) => {
+      const inventory_item_id = itemIdBySku.get(sku)
+      const level = existingLevels.find(
+        (candidate) =>
+          candidate.inventory_item_id === inventory_item_id &&
+          candidate.location_id === stockLocationId,
+      )
+      if (!inventory_item_id || !level) {
+        return []
+      }
+
+      return [
+        {
+          inventory_item_id,
+          location_id: stockLocationId,
+          stocked_quantity: stocked_quantity + level.reserved_quantity,
+        },
+      ]
+    })
+
+    if (levelUpdates.length) {
+      await updateInventoryLevelsWorkflow(container).run({
+        input: { updates: levelUpdates },
+      })
+      logger.info(
+        `Reconciled ${levelUpdates.length} seeded inventory levels for the non-production environment.`,
+      )
+    }
+  }
+
   const lookProductHandles = [
     ...new Set(
       LUXE_APPROVED_LOOKS.flatMap((look) =>
@@ -805,9 +940,8 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     )
   }
 
-  const looksService = container.resolve<LuxeLooksModuleService>(
-    LUXE_LOOKS_MODULE,
-  )
+  const looksService =
+    container.resolve<LuxeLooksModuleService>(LUXE_LOOKS_MODULE)
   const existingLooks = await looksService.listLooks()
   const existingLookItems = await looksService.listLookItems()
   let createdLooks = 0
@@ -816,12 +950,26 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
     const existing = existingLooks.find(
       (look) => look.look_number === approvedLook.look_number,
     )
+    const heroImageUrl =
+      assetUrls[approvedLook.hero_image_asset] ?? approvedLook.hero_image_url
+    const colorImages = Object.fromEntries(
+      Object.entries(approvedLook.color_image_assets)
+        .map(([color, filename]) => [color, assetUrls[filename]])
+        .filter((entry): entry is [string, string] => Boolean(entry[1])),
+    )
     const lookFields = {
       look_number: approvedLook.look_number,
       title: approvedLook.title,
       handle: approvedLook.handle,
+      sort_order: approvedLook.sort_order,
+      subtitle: approvedLook.subtitle,
       description: approvedLook.description,
-      hero_image_url: approvedLook.hero_image_url,
+      hero_image_url: heroImageUrl,
+      cutout_image_url: approvedLook.cutout_image_url,
+      metadata: {
+        ...approvedLook.metadata,
+        color_images: colorImages,
+      },
       bundle_price_kes: approvedLook.bundle_price_kes,
       compare_at_price_kes: approvedLook.compare_at_price_kes,
       status: approvedLook.status,
@@ -833,19 +981,27 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
         existing.look_number === lookFields.look_number &&
         existing.title === lookFields.title &&
         existing.handle === lookFields.handle &&
+        existing.sort_order === lookFields.sort_order &&
+        existing.subtitle === lookFields.subtitle &&
         existing.description === lookFields.description &&
         existing.hero_image_url === lookFields.hero_image_url &&
+        existing.cutout_image_url === lookFields.cutout_image_url &&
+        JSON.stringify(existing.metadata) ===
+          JSON.stringify(lookFields.metadata) &&
         existing.bundle_price_kes === lookFields.bundle_price_kes &&
         existing.compare_at_price_kes === lookFields.compare_at_price_kes &&
         existing.status === lookFields.status
       if (!hasApprovedFields) {
-        throw new MedusaError(
-          MedusaError.Types.INVALID_DATA,
-          `${approvedLook.look_number} already exists with values that differ from the approved seed.`,
-        )
+        await looksService.updateLooks({
+          id: existing.id,
+          ...lookFields,
+        })
       }
     } else {
-      const created = await looksService.createLooks(lookFields)
+      const created = await looksService.createLooks({
+        ...lookFields,
+        hotspots: { points: [] },
+      })
       lookId = created.id
       createdLooks += 1
     }
@@ -895,9 +1051,89 @@ export default async function seedLuxeCatalog({ container }: ExecArgs) {
         `${approvedLook.look_number} already has pieces that differ from the approved seed.`,
       )
     }
-    if (!currentItems.length) {
-      await looksService.createLookItems(expectedItems)
+    const finalItems = currentItems.length
+      ? currentItems
+      : await looksService.createLookItems(expectedItems)
+
+    const resolvedHotspots = {
+      points: approvedLook.hotspots.points.flatMap((point) => {
+        const productId = lookProductIds.get(point.product_handle)
+        const matchedItem = finalItems.find(
+          (item) => item.product_id === productId,
+        )
+        if (!matchedItem) {
+          return []
+        }
+        return [
+          {
+            look_item_id: matchedItem.id,
+            x: Number(point.x),
+            y: Number(point.y),
+          },
+        ]
+      }),
     }
+
+    if (
+      JSON.stringify(existing?.hotspots ?? { points: [] }) !==
+      JSON.stringify(resolvedHotspots)
+    ) {
+      await looksService.updateLooks({
+        id: lookId,
+        hotspots: resolvedHotspots,
+      })
+    }
+  }
+
+  const settingsService = container.resolve<LuxeStorefrontSettingsService>(
+    LUXE_STOREFRONT_SETTINGS_MODULE,
+  )
+  const existingSetting = (
+    await settingsService.listSettings({ key: "storefront" })
+  )[0]
+  const editorialImageUrl = assetUrls["editorial-new-arrivals.jpeg"] ?? null
+  if (!existingSetting) {
+    await settingsService.createSettings({
+      key: "storefront",
+      settings: {
+        ...DEFAULT_STOREFRONT_SETTINGS,
+        homepage_editorial_image_url: editorialImageUrl,
+      },
+    })
+  } else {
+    const currentSettings = (existingSetting.settings ??
+      DEFAULT_STOREFRONT_SETTINGS) as Record<string, unknown>
+    if (currentSettings.homepage_editorial_image_url !== editorialImageUrl) {
+      await settingsService.updateSettings({
+        id: existingSetting.id,
+        settings: {
+          ...currentSettings,
+          homepage_editorial_image_url: editorialImageUrl,
+        },
+      })
+    }
+  }
+
+  const contentBlocksService = container.resolve<LuxeContentBlocksService>(
+    LUXE_CONTENT_BLOCKS_MODULE,
+  )
+  const existingAnnouncements = await contentBlocksService.listContentBlocks({
+    slot: "announcement_bar",
+  })
+  if (!existingAnnouncements.length) {
+    await contentBlocksService.createContentBlocks({
+      slot: "announcement_bar",
+      title: "Standard delivery threshold",
+      body: "Free standard delivery over KES 5,000",
+      cta_label: "Shop now",
+      link_target: "/store",
+      position: 0,
+      status: "published",
+      starts_at: null,
+      ends_at: null,
+      image_url: null,
+      metadata: { seeded: true },
+    })
   }
 
   const pantiesCategoryId = categoryIds.get("panties")

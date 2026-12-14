@@ -21,6 +21,27 @@ const variant = (
 })
 
 describe("storefront variant option availability", () => {
+  it("keeps a band available when another cup in that band is in stock", () => {
+    const variants = [
+      variant("bra-32b", "Black", "32", "B", 0),
+      variant("bra-32c", "Black", "32", "C", 2),
+      variant("bra-34b", "Black", "34", "B", 2),
+    ]
+
+    assert.deepEqual(
+      getAvailableOptionValues(variants, { color: "Black" }, "band"),
+      new Set(["32", "34"])
+    )
+    assert.deepEqual(
+      getAvailableOptionValues(
+        variants,
+        { color: "Black", band: "32" },
+        "cup"
+      ),
+      new Set(["C"])
+    )
+  })
+
   it("filters cup values to in-stock variants matching the selected band and color", () => {
     const variants = [
       variant("bra-34b", "Black", "34", "B", 0),

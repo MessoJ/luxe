@@ -4,6 +4,7 @@ import React from "react"
 import { getStoreImageUrl } from "@lib/util/get-store-image-url"
 
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
+import StoreMediaImage from "@modules/common/components/store-media-image"
 
 type ThumbnailProps = {
   thumbnail?: string | null
@@ -13,6 +14,8 @@ type ThumbnailProps = {
   className?: string
   alt?: string
   loading?: "eager" | "lazy"
+  mediaMetadata?: unknown
+  mediaUse?: "productTile" | "cartThumbnail"
   "data-testid"?: string
 }
 
@@ -24,6 +27,8 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
   className,
   alt = "",
   loading,
+  mediaMetadata,
+  mediaUse,
   "data-testid": dataTestid,
 }) => {
   const initialImage = thumbnail || images?.[0]?.url
@@ -45,12 +50,28 @@ const Thumbnail: React.FC<ThumbnailProps> = ({
       )}
       data-testid={dataTestid}
     >
-      <ImageOrPlaceholder
-        image={initialImage}
-        size={size}
-        alt={alt}
-        loading={loading}
-      />
+      {mediaUse ? (
+        <>
+          <div className="absolute inset-0 flex items-center justify-center">
+            <PlaceholderImage size={size === "small" ? 16 : 24} />
+          </div>
+          <StoreMediaImage
+            metadata={mediaMetadata}
+            originalUrl={initialImage}
+            use={mediaUse}
+            alt={alt}
+            className="absolute inset-0 h-full w-full object-cover"
+            loading={loading}
+          />
+        </>
+      ) : (
+        <ImageOrPlaceholder
+          image={initialImage}
+          size={size}
+          alt={alt}
+          loading={loading}
+        />
+      )}
     </Container>
   )
 }

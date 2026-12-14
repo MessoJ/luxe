@@ -1,19 +1,23 @@
-import { CreditCard } from "@medusajs/icons"
+import { CreditCard, Smartphone } from "lucide-react"
 import Bancontact from "@modules/common/icons/bancontact"
 import Ideal from "@modules/common/icons/ideal"
 import PayPal from "@modules/common/icons/paypal"
 import React from "react"
 
 export const LUXE_PAYSTACK_PROVIDER_ID = "pp_luxe-paystack_paystack"
+export const LUXE_DARAJA_PROVIDER_ID = "pp_luxe-daraja_daraja"
 
-/* Map of payment provider_id to their title and icon. Add in any payment providers you want to use. */
-export const paymentInfoMap: Record<
-  string,
-  { title: string; icon: React.JSX.Element }
-> = {
+export type PaymentInfo = {
+  title: string
+  subtitle?: string
+  icon: React.JSX.Element
+}
+
+/* Map of payment provider_id to their title, optional subtitle, and icon. */
+export const paymentInfoMap: Record<string, PaymentInfo> = {
   pp_stripe_stripe: {
     title: "Credit card",
-    icon: <CreditCard />,
+    icon: <CreditCard size={18} strokeWidth={1.75} />,
   },
   "pp_stripe-ideal_stripe": {
     title: "iDeal",
@@ -29,11 +33,17 @@ export const paymentInfoMap: Record<
   },
   pp_system_default: {
     title: "Manual Payment",
-    icon: <CreditCard />,
+    icon: <CreditCard size={18} strokeWidth={1.75} />,
   },
   [LUXE_PAYSTACK_PROVIDER_ID]: {
     title: "Paystack card",
-    icon: <CreditCard />,
+    subtitle: "Cards & bank checkout via Paystack",
+    icon: <CreditCard size={18} strokeWidth={1.75} />,
+  },
+  [LUXE_DARAJA_PROVIDER_ID]: {
+    title: "M-Pesa",
+    subtitle: "STK Push prompt to your Kenyan phone",
+    icon: <Smartphone size={18} strokeWidth={1.75} />,
   },
   // Add more payment providers here
 }
@@ -44,7 +54,7 @@ export const paymentInfoMap: Record<
  */
 const MEDUSA_PAYMENTS_PREFIX = "pp_medusa-payments_"
 
-const medusaPaymentsInfo = {
+const medusaPaymentsInfo: PaymentInfo = {
   title: "Credit card",
   icon: <CreditCard />,
 }
@@ -55,12 +65,12 @@ const medusaPaymentsInfo = {
  */
 const ADYEN_PREFIX = "pp_adyen_"
 
-const adyenInfo = {
+const adyenInfo: PaymentInfo = {
   title: "Card, Apple Pay, or Google Pay",
   icon: <CreditCard />,
 }
 
-export const getPaymentInfo = (providerId?: string) => {
+export const getPaymentInfo = (providerId?: string): PaymentInfo | undefined => {
   if (!providerId) {
     return undefined
   }

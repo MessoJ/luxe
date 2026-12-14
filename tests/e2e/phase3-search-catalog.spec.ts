@@ -127,19 +127,16 @@ test.describe("Phase 3 search and catalog", () => {
       .first()
     await expect(firstCatalogImage).toHaveAttribute("fetchpriority", "high")
     const firstImageSource = await firstCatalogImage.evaluate(
-      (image) =>
-        new URL((image as HTMLImageElement).src).searchParams.get("url"),
+      (image) => (image as HTMLImageElement).currentSrc,
     )
-    expect(firstImageSource).toBeTruthy()
+    expect(firstImageSource).toMatch(/\/static\/.*productTile-\d+\.webp$/)
     const preloadedImageSrcSets = await page
       .locator('link[rel="preload"][as="image"]')
       .evaluateAll((links) =>
         links.map((link) => link.getAttribute("imagesrcset") ?? ""),
       )
     expect(
-      preloadedImageSrcSets.some((srcSet) =>
-        srcSet.includes(encodeURIComponent(firstImageSource ?? "")),
-      ),
+      preloadedImageSrcSets.some((srcSet) => srcSet.includes(firstImageSource)),
     ).toBe(true)
 
     const expectedResponse = await request.post(`${backendUrl}/store/search`, {
@@ -400,7 +397,7 @@ test.describe("Phase 3 search and catalog", () => {
         })
       : null
     await trigger.click()
-    const sizeSheet = page.getByRole("dialog", { name: "Choose a size" })
+    const sizeSheet = page.getByRole("dialog", { name: "Choose options" })
     await expect(sizeSheet).toBeVisible()
     const variant = product.variants.find(
       (candidate) =>
@@ -412,14 +409,27 @@ test.describe("Phase 3 search and catalog", () => {
     if (!variant) {
       throw new Error("No in-stock quick-add variant is available.")
     }
-    const optionValues = product.options?.map((option) => {
+    const orderedOptions = [...(product.options ?? [])]
+    const colorIdx = orderedOptions.findIndex((option) =>
+      /^(color|colour)$/i.test(option.title),
+    )
+    if (colorIdx > 0) {
+      const [colorOpt] = orderedOptions.splice(colorIdx, 1)
+      orderedOptions.unshift(colorOpt)
+    }
+    for (const option of orderedOptions) {
       const selected = variant.options.find(
         (candidate) => candidate.option_id === option.id,
       )
-      return selected?.value
-    })
-    const optionText = Array.from(new Set(optionValues?.filter(Boolean))).join(" · ")
-    await sizeSheet.getByRole("button", { name: new RegExp(optionText) }).click()
+      if (!selected?.value) continue
+      const radio = sizeSheet
+        .getByRole("group", { name: option.title })
+        .getByRole("radio", { name: selected.value, exact: true })
+      await radio.focus()
+      await radio.press("Space")
+      await expect(radio).toBeChecked()
+    }
+    await sizeSheet.getByRole("button", { name: /Add to bag/ }).click()
 
     if (isMobile) {
       const bag = page.getByRole("dialog", { name: "Your bag" })
@@ -449,8 +459,21 @@ test.describe("Phase 3 search and catalog", () => {
   }) => {
     const products = await listSeededProducts(request)
     const cases = [
-      { sku: "BRA-CLD-BLK-32B", expectedLabel: /Black.*32B.*unavailable/i },
-      { sku: "PNT-SEAM-COC-XS", expectedLabel: /Cocoa.*XS.*unavailable/i },
+      {
+        sku: "BRA-CLD-BLK-32B",
+        steps: [
+          { group: "Color", value: "Black" },
+          { group: "Band", value: "32" },
+        ],
+        unavailableGroup: "Cup",
+        unavailableName: "B, unavailable",
+      },
+      {
+        sku: "PNT-SEAM-COC-XS",
+        steps: [{ group: "Color", value: "Cocoa" }],
+        unavailableGroup: "Size",
+        unavailableName: "XS, unavailable",
+      },
     ]
 
     await page.goto(`${storefrontUrl}/ke/store`)
@@ -468,10 +491,19 @@ test.describe("Phase 3 search and catalog", () => {
       await card
         .getByRole("button", { name: `Choose a size for ${product.title}` })
         .click()
-      const sizeSheet = page.getByRole("dialog", { name: "Choose a size" })
-      const unavailable = sizeSheet.getByRole("button", {
-        name: testCase.expectedLabel,
-      })
+      const sizeSheet = page.getByRole("dialog", { name: "Choose options" })
+      await expect(sizeSheet).toBeVisible()
+      for (const step of testCase.steps) {
+        const radio = sizeSheet
+          .getByRole("group", { name: step.group })
+          .getByRole("radio", { name: step.value, exact: true })
+        await radio.focus()
+        await radio.press("Space")
+        await expect(radio).toBeChecked()
+      }
+      const unavailable = sizeSheet
+        .getByRole("group", { name: testCase.unavailableGroup })
+        .getByRole("radio", { name: testCase.unavailableName })
       await expect(unavailable).toBeVisible()
       await expect(unavailable).toBeDisabled()
       await page.keyboard.press("Escape")
@@ -542,7 +574,7 @@ test.describe("Phase 3 search and catalog", () => {
     const trigger = product.getByRole("button", { name: /^Choose a size for / })
     await trigger.focus()
     await page.keyboard.press("Enter")
-    const sizeSheet = page.getByRole("dialog", { name: "Choose a size" })
+    const sizeSheet = page.getByRole("dialog", { name: "Choose options" })
     await expect(sizeSheet).toBeVisible()
     await expect(sizeSheet.locator("button").first()).toBeFocused()
     await page.keyboard.press("Escape")

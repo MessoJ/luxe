@@ -19,11 +19,148 @@ import {
   setPendingCustomer,
 } from "./cookies"
 
+export type OAuthProviderId = "google" | "apple"
+
 export type CustomerAuthState =
   | { state: "error"; error: string }
   | { state: "verification_required"; email: string }
   | { state: "success" }
   | null
+
+function formatAuthError(error: unknown): string {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : String(error)
+  const lower = raw.toLowerCase()
+
+  if (
+    lower.includes("invalid email or password") ||
+    lower.includes("unauthorized")
+  ) {
+    return "Incorrect email or password. Please check your details and try again."
+  }
+  if (lower.includes("identity with email already exists")) {
+    return "An account with this email already exists. Try signing in instead."
+  }
+  if (lower.includes("fetch failed") || lower.includes("econnrefused")) {
+    return "We couldn't reach our sign-in service right now. Please try again shortly."
+  }
+  return raw.replace(/^(FetchError|Error):\s*/i, "").trim() ||
+    "Something went wrong while signing you in. Please try again."
+}
+
+export async function getAvailableOAuthProviders(): Promise<
+  Record<OAuthProviderId, boolean>
+> {
+  try {
+    const res = await sdk.auth.listProviders("customer")
+    const ids = new Set((res?.providers ?? []).map((p) => p.id))
+    return {
+      google: ids.has("google"),
+      apple: ids.has("apple"),
+    }
+  } catch {
+    return { google: false, apple: false }
+  }
+}
+
+export async function initiateOAuthLogin(
+  provider: OAuthProviderId,
+  countryCode: string
+): Promise<
+  | { ok: true; location: string }
+  | { ok: true; authenticated: true }
+  | { ok: false; error: string }
+> {
+  const label = provider === "google" ? "Google" : "Apple"
+  const baseUrl = (
+    process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:18000"
+  ).replace(/\/+$/, "")
+  const callbackUrl = `${baseUrl}/${countryCode}/account/oauth/callback/${provider}`
+
+  try {
+    const result = await sdk.auth.login("customer", provider, {
+      callback_url: callbackUrl,
+    })
+
+    if (typeof result === "string") {
+      await setAuthToken(result)
+      const customerCacheTag = await getCacheTag("customers")
+      revalidateTag(customerCacheTag, { expire: 0 })
+      await transferCart().catch(() => {})
+      return { ok: true, authenticated: true }
+    }
+
+    if (result && typeof result === "object" && "location" in result && result.location) {
+      return { ok: true, location: result.location }
+    }
+
+    return {
+      ok: false,
+      error: `${label} sign-in is not available right now. Please continue with email below.`,
+    }
+  } catch {
+    return {
+      ok: false,
+      error: `${label} sign-in is not configured on this store yet. Continue with your email and password below.`,
+    }
+  }
+}
+
+export type CustomerDataDeletionRequest = {
+  id: string
+  status: "pending" | "in_review" | "completed" | "rejected"
+  created_at: string
+  resolved_at: string | null
+}
+
+export type CustomerDataDeletionRequestState = {
+  request: CustomerDataDeletionRequest | null
+  error: string | null
+}
+
+export async function retrieveCustomerDataDeletionRequest(): Promise<CustomerDataDeletionRequest | null> {
+  const headers = await getAuthHeaders()
+  if (!("authorization" in headers)) {
+    return null
+  }
+  const response = await sdk.client.fetch<{
+    request: CustomerDataDeletionRequest | null
+  }>("/store/customers/me/data-deletion-requests", {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  })
+  return response.request
+}
+
+export async function requestCustomerDataDeletion(
+  _previous: CustomerDataDeletionRequestState,
+  _formData: FormData,
+): Promise<CustomerDataDeletionRequestState> {
+  try {
+    const headers = await getAuthHeaders()
+    if (!("authorization" in headers)) {
+      return { request: null, error: "Sign in before requesting account data deletion." }
+    }
+    const response = await sdk.client.fetch<{
+      request: CustomerDataDeletionRequest
+    }>("/store/customers/me/data-deletion-requests", {
+      method: "POST",
+      headers,
+      cache: "no-store",
+    })
+    return { request: response.request, error: null }
+  } catch {
+    return {
+      request: null,
+      error: "The request could not be sent. Please try again or contact support.",
+    }
+  }
+}
 
 // Requests a verification email for the given customer. The request must be
 // authenticated with a token tied to the auth identity (the token returned by
@@ -110,7 +247,7 @@ export async function signup(
       fetchError.statusText !== "Unauthorized" ||
       fetchError.message !== "Identity with email already exists"
     ) {
-      return { state: "error", error: String(error) }
+      return { state: "error", error: formatAuthError(error) }
     }
   }
 
@@ -146,7 +283,7 @@ async function completeLogin(
   try {
     result = await sdk.auth.login("customer", "emailpass", { email, password })
   } catch (error) {
-    return { state: "error", error: String(error) }
+    return { state: "error", error: formatAuthError(error) }
   }
 
   // A `location` is returned by third-party auth providers, which this flow
@@ -212,7 +349,7 @@ async function completeLogin(
         password,
       })) as string
     } catch (error) {
-      return { state: "error", error: String(error) }
+      return { state: "error", error: formatAuthError(error) }
     }
 
     await removePendingCustomer()

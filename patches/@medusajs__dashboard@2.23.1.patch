@@ -1,0 +1,806 @@
+diff --git a/dist/app.js b/dist/app.js
+index 64b45e9f496c4075631a8670211189aaf7d29bce..845629007bed12f811d41600806a8677e2fc5fd1 100644
+--- a/dist/app.js
++++ b/dist/app.js
+@@ -146158,6 +146158,11 @@ var init_constants = __esm({
+       "*": ["read", "create", "update", "delete", "*"]
+     };
+     DEFAULT_LANDING_ROUTES = [
++      { to: "/luxe-dashboard", permission: "dashboard:read" },
++      { to: "/shipments", permission: "shipment:read" },
++      { to: "/content-blocks", permission: "content_block:read" },
++      { to: "/looks", permission: "look:read" },
++      { to: "/reviews", permission: "review:read" },
+       { to: "/orders", permission: "order:read" },
+       { to: "/products", permission: "product:read" },
+       { to: "/inventory", permission: "inventory_item:read" },
+@@ -154979,7 +154984,7 @@ var init_use_remembered_search = __esm({
+ });
+ 
+ // src/components/layout/shell/shell.tsx
+-var import_icons14, import_ui21, import_react49, import_radix_ui3, import_react50, import_react_i18next17, import_react_router_dom13, import_admin_shared, import_jsx_runtime36, Shell, NavigationBar, Gutter, Breadcrumbs, ToggleSidebar, Topbar, DesktopSidebarContainer, MobileSidebarContainer;
++var import_icons14, import_ui21, import_react49, import_radix_ui3, import_react50, import_react_i18next17, import_react_router_dom13, import_admin_shared, import_jsx_runtime36, Shell, MobileAdminDock, NavigationBar, Gutter, Breadcrumbs, ToggleSidebar, Topbar, DesktopSidebarContainer, MobileSidebarContainer;
+ var init_shell = __esm({
+   "src/components/layout/shell/shell.tsx"() {
+     "use strict";
+@@ -154999,6 +155004,8 @@ var init_shell = __esm({
+     init_notifications2();
+     init_layout_composer2();
+     init_constants3();
++    init_extension_provider2();
++    init_use_resource_permissions();
+     import_admin_shared = require("@medusajs/admin-shared");
+     init_use_remembered_search();
+     import_jsx_runtime36 = require("react/jsx-runtime");
+@@ -155020,18 +155027,96 @@ var init_shell = __esm({
+               "main",
+               {
+                 className: (0, import_ui21.clx)(
+-                  "flex h-full w-full flex-col items-center overflow-y-auto transition-opacity delay-200 duration-200",
++                  "flex h-full w-full flex-col items-center overflow-y-auto pb-20 transition-opacity delay-200 duration-200 lg:pb-0",
+                   {
+                     "opacity-25": loading
+                   }
+                 ),
+                 children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(Gutter, { children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(import_react_router_dom13.Outlet, {}) })
+               }
+-            )
++            ),
++            /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(MobileAdminDock, {})
+           ] })
+         ] }) })
+       ] });
+     };
++    MobileAdminDock = () => {
++      const { getMenu } = useExtension();
++      const [perms, setPerms] = (0, import_react50.useState)(() =>
++        typeof window !== "undefined" && Array.isArray(window.__luxeAdminPerms)
++          ? window.__luxeAdminPerms
++          : null
++      );
++      (0, import_react50.useEffect)(() => {
++        if (perms !== null) return;
++        let active = true;
++        const loader = window.__sdk?.client?.fetch
++          ? window.__sdk.client.fetch("/admin/admin-access/me")
++          : fetch("/admin/admin-access/me", { credentials: "include" }).then((r) => r.json());
++        Promise.resolve(loader)
++          .then((res) => {
++            if (!active) return;
++            const next = Array.isArray(res?.permissions) ? res.permissions : [];
++            if (typeof window !== "undefined") window.__luxeAdminPerms = next;
++            setPerms(next);
++          })
++          .catch(() => {
++            if (active) setPerms([]);
++          });
++        return () => {
++          active = false;
++        };
++      }, [perms]);
++      const permMap = {
++        "/luxe-dashboard": "dashboard:read",
++        "/shipments": "shipment:read",
++        "/looks": "look:read",
++        "/content-blocks": "content_block:read",
++        "/reviews": "review:read"
++      };
++      const canSee = (to) => {
++        const req = permMap[to];
++        if (!req || !perms || perms.length === 0) return true;
++        if (perms.includes("*") || perms.includes(req)) return true;
++        const [resource] = req.split(":");
++        return !!resource && perms.includes(`${resource}:*`);
++      };
++      const permittedExtensions = usePermittedNavItems(getMenu("coreExtensions")).filter((ext) => canSee(ext.to));
++      const { toggle } = useSidebar();
++      const location = (0, import_react_router_dom13.useLocation)();
++      const candidateLinks = [
++        { to: "/luxe-dashboard", label: "Overview" },
++        { to: "/shipments", label: "Dispatch" },
++        { to: "/looks", label: "Catalog" },
++        { to: "/content-blocks", label: "Banners" }
++      ].filter((item) => permittedExtensions.some((ext) => ext.to === item.to));
++      if (candidateLinks.length < 3 && permittedExtensions.some((ext) => ext.to === "/reviews")) {
++        candidateLinks.push({ to: "/reviews", label: "Care" });
++      }
++      return /* @__PURE__ */ (0, import_jsx_runtime36.jsxs)("nav", {
++        "aria-label": "Mobile admin navigation",
++        className: "fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-ui-border-base bg-ui-bg-base/95 px-2 py-1.5 backdrop-blur-md lg:hidden",
++        children: [
++          candidateLinks.slice(0, 4).map((item) => {
++            const active = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
++            return /* @__PURE__ */ (0, import_jsx_runtime36.jsx)(import_react_router_dom13.Link, {
++              to: item.to,
++              className: (0, import_ui21.clx)(
++                "flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-md px-1.5 text-[11px] font-medium transition-colors",
++                active ? "bg-ui-bg-base-pressed font-semibold text-ui-fg-base" : "text-ui-fg-subtle hover:text-ui-fg-base"
++              ),
++              children: /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("span", { className: "truncate", children: item.label })
++            }, item.to);
++          }),
++          /* @__PURE__ */ (0, import_jsx_runtime36.jsx)("button", {
++            type: "button",
++            onClick: () => toggle("mobile"),
++            className: "flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-md px-1.5 text-[11px] font-medium text-ui-fg-subtle hover:text-ui-fg-base",
++            children: "Menu"
++          })
++        ]
++      });
++    };
+     NavigationBar = ({ loading }) => {
+       const [showBar, setShowBar] = (0, import_react50.useState)(false);
+       (0, import_react50.useEffect)(() => {
+@@ -155754,6 +155839,13 @@ var init_main_layout = __esm({
+       const coreRoutes = useCoreRoutes();
+       const { getMenu } = useExtension();
+       const menuItems = usePermittedNavItems(getMenu("coreExtensions"));
++      const [showClassicTools, setShowClassicTools] = require("react").useState(false);
++      const hiddenDuplicates = new Set([
++        "/luxe-returns",
++        "/luxe-payments",
++        "/customer-data-deletion-requests",
++        "/email-previews"
++      ]);
+       menuItems.forEach((item) => {
+         if (item.nested) {
+           const route = coreRoutes.find((route2) => route2.to === item.nested);
+@@ -155762,7 +155854,9 @@ var init_main_layout = __esm({
+           }
+         }
+       });
+-      const extensionItems = menuItems.filter((item) => !item.nested);
++      const extensionItems = menuItems.filter(
++        (item) => !item.nested && !hiddenDuplicates.has(item.to)
++      );
+       return /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("nav", { className: "py-3", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "px-3", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
+         LayoutComposer,
+         {
+@@ -155778,7 +155872,6 @@ var init_main_layout = __esm({
+           sections: {
+             main: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)(import_jsx_runtime38.Fragment, { children: [
+               /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(LayoutComposer.Entry, { id: "Searchbar", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(Searchbar, {}) }),
+-              coreRoutes.map((route) => /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(LayoutComposer.Entry, { id: `nav:${route.to}`, children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(NavItem, { ...route }, route.to) }, route.to)),
+               extensionItems.map((item) => /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(LayoutComposer.Entry, { id: `nav:${item.to}`, children: /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(
+                 NavItem,
+                 {
+@@ -155790,7 +155883,20 @@ var init_main_layout = __esm({
+                   type: "extension"
+                 },
+                 item.to
+-              ) }, item.to))
++              ) }, item.to)),
++              coreRoutes.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(LayoutComposer.Entry, { id: "nav:classic-medusa-tools", children: /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("div", { className: "mt-2 border-t border-dashed border-ui-border-base pt-2", children: [
++                /* @__PURE__ */ (0, import_jsx_runtime38.jsxs)("button", {
++                  type: "button",
++                  "aria-expanded": showClassicTools,
++                  onClick: () => setShowClassicTools((open) => !open),
++                  className: "flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-medium text-ui-fg-subtle hover:bg-ui-bg-subtle-hover hover:text-ui-fg-base",
++                  children: [
++                    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { children: "Classic Medusa tools" }),
++                    /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("span", { "aria-hidden": "true", children: showClassicTools ? "▾" : "▸" })
++                  ]
++                }),
++                showClassicTools && /* @__PURE__ */ (0, import_jsx_runtime38.jsx)("div", { className: "mt-1 flex flex-col gap-y-0.5", children: coreRoutes.map((route) => /* @__PURE__ */ (0, import_jsx_runtime38.jsx)(NavItem, { ...route }, route.to)) })
++              ] }) })
+             ] })
+           }
+         }
+@@ -156069,7 +156175,7 @@ var init_settings_layout = __esm({
+     };
+     getSafeFromValue = (from) => {
+       if (from.startsWith("/settings")) {
+-        return "/orders";
++        return "/";
+       }
+       return from;
+     };
+@@ -156108,7 +156214,7 @@ var init_settings_layout = __esm({
+       ] });
+     };
+     Header2 = () => {
+-      const [from, setFrom] = (0, import_react52.useState)("/orders");
++      const [from, setFrom] = (0, import_react52.useState)("/");
+       const { t: t5 } = (0, import_react_i18next20.useTranslation)();
+       const location = (0, import_react_router_dom17.useLocation)();
+       (0, import_react52.useEffect)(() => {
+@@ -156363,14 +156469,40 @@ var init_home = __esm({
+     Home = () => {
+       const navigate = (0, import_react_router_dom19.useNavigate)();
+       const { hasPermission, isLoading } = usePermissions();
++      const [luxePerms, setLuxePerms] = (0, import_react53.useState)(null);
++      (0, import_react53.useEffect)(() => {
++        let active = true;
++        const loader = window.__sdk?.client?.fetch
++          ? window.__sdk.client.fetch("/admin/admin-access/me")
++          : fetch("/admin/admin-access/me", { credentials: "include" }).then((r) => r.json());
++        Promise.resolve(loader)
++          .then((res) => {
++            if (!active) return;
++            const perms = Array.isArray(res?.permissions) ? res.permissions : [];
++            if (typeof window !== "undefined") window.__luxeAdminPerms = perms;
++            setLuxePerms(perms);
++          })
++          .catch(() => {
++            if (active) setLuxePerms([]);
++          });
++        return () => {
++          active = false;
++        };
++      }, []);
+       const destination = (0, import_react53.useMemo)(() => {
++        if (luxePerms === null) return null;
++        const grants = (req) => {
++          if (luxePerms.includes("*") || luxePerms.includes(req)) return true;
++          const [resource] = req.split(":");
++          return !!resource && luxePerms.includes(`${resource}:*`);
++        };
+         const accessible = DEFAULT_LANDING_ROUTES.find(
+-          (route) => hasPermission(route.permission)
++          (route) => luxePerms.length > 0 ? grants(route.permission) : hasPermission(route.permission)
+         );
+         return accessible?.to ?? "/settings/profile";
+-      }, [hasPermission]);
++      }, [hasPermission, luxePerms]);
+       (0, import_react53.useEffect)(() => {
+-        if (isLoading) {
++        if (isLoading || !destination) {
+           return;
+         }
+         navigate(destination, { replace: true });
+diff --git a/dist/chunk-4IHNRS43.mjs b/dist/chunk-4IHNRS43.mjs
+index 4165224dac1455d33ff67abf79551a49b1fe1028..f03175a2f5bafe4d8cd0959151343dc05689df89 100644
+--- a/dist/chunk-4IHNRS43.mjs
++++ b/dist/chunk-4IHNRS43.mjs
+@@ -11,6 +11,11 @@ var OPERATION_IMPLICATIONS = {
+   "*": ["read", "create", "update", "delete", "*"]
+ };
+ var DEFAULT_LANDING_ROUTES = [
++  { to: "/luxe-dashboard", permission: "dashboard:read" },
++  { to: "/shipments", permission: "shipment:read" },
++  { to: "/content-blocks", permission: "content_block:read" },
++  { to: "/looks", permission: "look:read" },
++  { to: "/reviews", permission: "review:read" },
+   { to: "/orders", permission: "order:read" },
+   { to: "/products", permission: "product:read" },
+   { to: "/inventory", permission: "inventory_item:read" },
+diff --git a/dist/chunk-6WUEHMV3.mjs b/dist/chunk-6WUEHMV3.mjs
+index 557ca89e8f6d3e646cd2dfedefaafb61840ab609..8436ac7d466e0ee494f2074e2076f81ab728c029 100644
+--- a/dist/chunk-6WUEHMV3.mjs
++++ b/dist/chunk-6WUEHMV3.mjs
+@@ -16109,8 +16109,8 @@ var en_default = {
+   },
+   login: {
+     forgotPassword: "Forgot password? - <0>Reset</0>",
+-    title: "Welcome to Medusa",
+-    hint: "Sign in to access the account area",
++    title: "Luxe & Lace",
++    hint: "Sign in to manage the Luxe & Lace store",
+     mfa: {
+       title: "Two-factor authentication",
+       description: "Enter the 6-digit code from your authenticator app.",
+@@ -16127,16 +16127,16 @@ var en_default = {
+     }
+   },
+   invite: {
+-    title: "Welcome to Medusa",
+-    hint: "Create your account below",
++    title: "Join Luxe & Lace",
++    hint: "Create your Luxe & Lace team account",
+     backToLogin: "Back to login",
+     createAccount: "Create account",
+     alreadyHaveAccount: "Already have an account? - <0>Log in</0>",
+     emailTooltip: "Your email cannot be changed. If you would like to use another email, a new invite must be sent.",
+     invalidInvite: "The invite is invalid or has expired.",
+     successTitle: "Your account has been registered",
+-    successHint: "Get started with Medusa Admin right away.",
+-    successAction: "Start Medusa Admin",
++    successHint: "Your Luxe & Lace Admin account is ready.",
++    successAction: "Open Luxe & Lace Admin",
+     invalidTokenTitle: "Your invite token is invalid",
+     invalidTokenHint: "Try requesting a new invite link.",
+     passwordMismatch: "Passwords do not match",
+@@ -20218,8 +20218,8 @@ var enGB_default = {
+   },
+   login: {
+     forgotPassword: "Forgot password? - <0>Reset</0>",
+-    title: "Welcome to Medusa",
+-    hint: "Sign in to access the account area",
++    title: "Luxe & Lace",
++    hint: "Sign in to manage the Luxe & Lace store",
+     mfa: {
+       title: "Two-factor authentication",
+       description: "Enter the 6-digit code from your authenticator app.",
+@@ -20236,16 +20236,16 @@ var enGB_default = {
+     }
+   },
+   invite: {
+-    title: "Welcome to Medusa",
+-    hint: "Create your account below",
++    title: "Join Luxe & Lace",
++    hint: "Create your Luxe & Lace team account",
+     backToLogin: "Back to login",
+     createAccount: "Create account",
+     alreadyHaveAccount: "Already have an account? - <0>Log in</0>",
+     emailTooltip: "Your email cannot be changed. If you would like to use another email, a new invite must be sent.",
+     invalidInvite: "The invite is invalid or has expired.",
+     successTitle: "Your account has been registered",
+-    successHint: "Get started with Medusa Admin right away.",
+-    successAction: "Start Medusa Admin",
++    successHint: "Your Luxe & Lace Admin account is ready.",
++    successAction: "Open Luxe & Lace Admin",
+     invalidTokenTitle: "Your invite token is invalid",
+     invalidTokenHint: "Try requesting a new invite link.",
+     passwordMismatch: "Passwords do not match",
+@@ -146896,18 +146896,102 @@ var Shell = ({ children }) => {
+           "main",
+           {
+             className: clx4(
+-              "flex h-full w-full flex-col items-center overflow-y-auto transition-opacity delay-200 duration-200",
++              "flex h-full w-full flex-col items-center overflow-y-auto pb-20 transition-opacity delay-200 duration-200 lg:pb-0",
+               {
+                 "opacity-25": loading
+               }
+             ),
+             children: /* @__PURE__ */ jsx14(Gutter, { children: /* @__PURE__ */ jsx14(Outlet3, {}) })
+           }
+-        )
++        ),
++        /* @__PURE__ */ jsx14(MobileAdminDock, {})
+       ] })
+     ] }) })
+   ] });
+ };
++var LUXE_NAV_PERMISSIONS = {
++  "/luxe-dashboard": "dashboard:read",
++  "/shipments": "shipment:read",
++  "/looks": "look:read",
++  "/content-blocks": "content_block:read",
++  "/reviews": "review:read",
++  "/sales-schedules": "sale_schedule:read",
++  "/wishlist": "wishlist:read",
++  "/search-analytics": "search_analytics:read"
++};
++var useLuxeNavAllowed = () => {
++  const [perms, setPerms] = useState11(() =>
++    typeof window !== "undefined" && Array.isArray(window.__luxeAdminPerms)
++      ? window.__luxeAdminPerms
++      : null
++  );
++  useEffect11(() => {
++    if (perms !== null) return;
++    let active = true;
++    const loader = window.__sdk?.client?.fetch
++      ? window.__sdk.client.fetch("/admin/admin-access/me")
++      : fetch("/admin/admin-access/me", { credentials: "include" }).then((r) => r.json());
++    Promise.resolve(loader)
++      .then((res) => {
++        if (!active) return;
++        const next = Array.isArray(res?.permissions) ? res.permissions : [];
++        if (typeof window !== "undefined") window.__luxeAdminPerms = next;
++        setPerms(next);
++      })
++      .catch(() => {
++        if (active) setPerms([]);
++      });
++    return () => {
++      active = false;
++    };
++  }, [perms]);
++  return (to) => {
++    const req = LUXE_NAV_PERMISSIONS[to];
++    if (!req || !perms || perms.length === 0) return true;
++    if (perms.includes("*") || perms.includes(req)) return true;
++    const [resource] = req.split(":");
++    return !!resource && perms.includes(`${resource}:*`);
++  };
++};
++var MobileAdminDock = () => {
++  const { getMenu } = useExtension();
++  const canSeeRoute = useLuxeNavAllowed();
++  const permittedExtensions = usePermittedNavItems(getMenu("coreExtensions")).filter((ext) => canSeeRoute(ext.to));
++  const { toggle } = useSidebar();
++  const location = useLocation5();
++  const candidateLinks = [
++    { to: "/luxe-dashboard", label: "Overview" },
++    { to: "/shipments", label: "Dispatch" },
++    { to: "/looks", label: "Catalog" },
++    { to: "/content-blocks", label: "Banners" }
++  ].filter((item) => permittedExtensions.some((ext) => ext.to === item.to));
++  if (candidateLinks.length < 3 && permittedExtensions.some((ext) => ext.to === "/reviews")) {
++    candidateLinks.push({ to: "/reviews", label: "Care" });
++  }
++  return /* @__PURE__ */ jsxs7("nav", {
++    "aria-label": "Mobile admin navigation",
++    className: "fixed inset-x-0 bottom-0 z-30 flex items-center justify-around border-t border-ui-border-base bg-ui-bg-base/95 px-2 py-1.5 backdrop-blur-md lg:hidden",
++    children: [
++      candidateLinks.slice(0, 4).map((item) => {
++        const active = location.pathname === item.to || location.pathname.startsWith(`${item.to}/`);
++        return /* @__PURE__ */ jsx14(Link, {
++          to: item.to,
++          className: clx4(
++            "flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-md px-1.5 text-[11px] font-medium transition-colors",
++            active ? "bg-ui-bg-base-pressed font-semibold text-ui-fg-base" : "text-ui-fg-subtle hover:text-ui-fg-base"
++          ),
++          children: /* @__PURE__ */ jsx14("span", { className: "truncate", children: item.label })
++        }, item.to);
++      }),
++      /* @__PURE__ */ jsx14("button", {
++        type: "button",
++        onClick: () => toggle("mobile"),
++        className: "flex min-h-10 min-w-0 flex-1 items-center justify-center rounded-md px-1.5 text-[11px] font-medium text-ui-fg-subtle hover:text-ui-fg-base",
++        children: "Menu"
++      })
++    ]
++  });
++};
+ var NavigationBar = ({ loading }) => {
+   const [showBar, setShowBar] = useState11(false);
+   useEffect11(() => {
+@@ -147594,10 +147678,18 @@ var Searchbar = () => {
+     }
+   ) });
+ };
++var HIDDEN_DUPLICATE_EXTENSIONS = new Set([
++  "/luxe-returns",
++  "/luxe-payments",
++  "/customer-data-deletion-requests",
++  "/email-previews"
++]);
+ var SidebarRoutes = () => {
+   const coreRoutes = useCoreRoutes();
+   const { getMenu } = useExtension();
+-  const menuItems = usePermittedNavItems(getMenu("coreExtensions"));
++  const canSeeRoute = useLuxeNavAllowed();
++  const menuItems = usePermittedNavItems(getMenu("coreExtensions")).filter((ext) => canSeeRoute(ext.to));
++  const [showClassicTools, setShowClassicTools] = useState12(false);
+   menuItems.forEach((item) => {
+     if (item.nested) {
+       const route = coreRoutes.find((route2) => route2.to === item.nested);
+@@ -147606,7 +147698,9 @@ var SidebarRoutes = () => {
+       }
+     }
+   });
+-  const extensionItems = menuItems.filter((item) => !item.nested);
++  const extensionItems = menuItems.filter(
++    (item) => !item.nested && !HIDDEN_DUPLICATE_EXTENSIONS.has(item.to)
++  );
+   return /* @__PURE__ */ jsx16("nav", { className: "py-3", children: /* @__PURE__ */ jsx16("div", { className: "px-3", children: /* @__PURE__ */ jsx16(
+     LayoutComposer,
+     {
+@@ -147622,7 +147716,6 @@ var SidebarRoutes = () => {
+       sections: {
+         main: /* @__PURE__ */ jsxs9(Fragment4, { children: [
+           /* @__PURE__ */ jsx16(LayoutComposer.Entry, { id: "Searchbar", children: /* @__PURE__ */ jsx16(Searchbar, {}) }),
+-          coreRoutes.map((route) => /* @__PURE__ */ jsx16(LayoutComposer.Entry, { id: `nav:${route.to}`, children: /* @__PURE__ */ jsx16(NavItem, { ...route }, route.to) }, route.to)),
+           extensionItems.map((item) => /* @__PURE__ */ jsx16(LayoutComposer.Entry, { id: `nav:${item.to}`, children: /* @__PURE__ */ jsx16(
+             NavItem,
+             {
+@@ -147634,7 +147727,20 @@ var SidebarRoutes = () => {
+               type: "extension"
+             },
+             item.to
+-          ) }, item.to))
++          ) }, item.to)),
++          coreRoutes.length > 0 && /* @__PURE__ */ jsx16(LayoutComposer.Entry, { id: "nav:classic-medusa-tools", children: /* @__PURE__ */ jsxs9("div", { className: "mt-2 border-t border-dashed border-ui-border-base pt-2", children: [
++            /* @__PURE__ */ jsxs9("button", {
++              type: "button",
++              "aria-expanded": showClassicTools,
++              onClick: () => setShowClassicTools((open) => !open),
++              className: "flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-medium text-ui-fg-subtle hover:bg-ui-bg-subtle-hover hover:text-ui-fg-base",
++              children: [
++                /* @__PURE__ */ jsx16("span", { children: "Classic Medusa tools" }),
++                /* @__PURE__ */ jsx16("span", { "aria-hidden": "true", children: showClassicTools ? "▾" : "▸" })
++              ]
++            }),
++            showClassicTools && /* @__PURE__ */ jsx16("div", { className: "mt-1 flex flex-col gap-y-0.5", children: coreRoutes.map((route) => /* @__PURE__ */ jsx16(NavItem, { ...route }, route.to)) })
++          ] }) })
+         ] })
+       }
+     }
+@@ -147874,7 +147980,7 @@ var useMyAccountRoutes = () => {
+ };
+ var getSafeFromValue = (from) => {
+   if (from.startsWith("/settings")) {
+-    return "/orders";
++    return "/";
+   }
+   return from;
+ };
+@@ -147913,7 +148019,7 @@ var SettingsSidebar = () => {
+   ] });
+ };
+ var Header2 = () => {
+-  const [from, setFrom] = useState13("/orders");
++  const [from, setFrom] = useState13("/");
+   const { t: t2 } = useTranslation11();
+   const location = useLocation8();
+   useEffect12(() => {
+diff --git a/dist/chunk-GLDMKCHY.mjs b/dist/chunk-GLDMKCHY.mjs
+index 2d4445cda62e8aa2fea916cdc3d7198abce01cd4..a93023566015ca41f617f053c6cd7c903d14b934 100644
+--- a/dist/chunk-GLDMKCHY.mjs
++++ b/dist/chunk-GLDMKCHY.mjs
+@@ -6,109 +6,21 @@ import {
+ import { motion } from "motion/react";
+ import { jsx, jsxs } from "react/jsx-runtime";
+ function AvatarBox({ checked }) {
+-  return /* @__PURE__ */ jsxs(
+-    IconAvatar,
+-    {
+-      size: "xlarge",
+-      className: "after:button-neutral-gradient relative mb-4 flex h-[50px] w-[50px] items-center justify-center rounded-xl bg-ui-button-neutral shadow-buttons-neutral after:inset-0 after:content-['']",
+-      children: [
+-        checked && /* @__PURE__ */ jsx(
+-          motion.div,
+-          {
+-            className: "absolute right-[-5px] -top-1 flex size-5 items-center justify-center rounded-full border-[0.5px] border-[rgba(3,7,18,0.2)] bg-[#3B82F6] bg-linear-to-b from-white/0 to-white/20 shadow-[0px_1px_2px_0px_rgba(3,7,18,0.12),0px_1px_2px_0px_rgba(255,255,255,0.10)_inset,0px_-1px_5px_0px_rgba(255,255,255,0.10)_inset,0px_0px_0px_0px_rgba(3,7,18,0.06)_inset]",
+-            initial: { opacity: 0, scale: 0.5 },
+-            animate: { opacity: 1, scale: 1 },
+-            transition: {
+-              duration: 1.2,
+-              delay: 0.8,
+-              ease: [0, 0.71, 0.2, 1.01]
+-            },
+-            children: /* @__PURE__ */ jsx(
+-              "svg",
+-              {
+-                xmlns: "http://www.w3.org/2000/svg",
+-                width: "20",
+-                height: "20",
+-                viewBox: "0 0 20 20",
+-                fill: "none",
+-                children: /* @__PURE__ */ jsx(
+-                  motion.path,
+-                  {
+-                    d: "M5.8335 10.4167L9.16683 13.75L14.1668 6.25",
+-                    stroke: "white",
+-                    strokeWidth: "1.5",
+-                    strokeLinecap: "round",
+-                    strokeLinejoin: "round",
+-                    initial: { pathLength: 0, opacity: 0 },
+-                    animate: { pathLength: 1, opacity: 1 },
+-                    transition: {
+-                      duration: 1.3,
+-                      delay: 1.1,
+-                      bounce: 0.6,
+-                      ease: [0.1, 0.8, 0.2, 1.01]
+-                    }
+-                  }
+-                )
+-              }
+-            )
+-          }
+-        ),
+-        /* @__PURE__ */ jsxs(
+-          "svg",
+-          {
+-            className: "rounded-[10px]",
+-            viewBox: "0 0 400 400",
+-            fill: "none",
+-            xmlns: "http://www.w3.org/2000/svg",
+-            children: [
+-              /* @__PURE__ */ jsx("rect", { width: "400", height: "400", fill: "#18181B" }),
+-              /* @__PURE__ */ jsx(
+-                "path",
+-                {
+-                  d: "M238.088 51.1218L238.089 51.1223L310.605 92.8101C334.028 106.308 348.526 131.32 347.868 157.953L347.867 157.966V157.978V241.688C347.867 268.68 333.687 293.362 310.271 306.856L310.269 306.858L237.754 348.878C214.336 362.374 185.643 362.374 162.225 348.878L89.7127 306.859C66.6206 293.361 52.1113 268.674 52.1113 241.688V157.978C52.1113 131.326 66.6211 106.307 89.7088 92.8093C89.7101 92.8085 89.7114 92.8078 89.7127 92.807L162.556 51.1233L162.559 51.1218C185.977 37.6261 214.67 37.6261 238.088 51.1218ZM124.634 200C124.634 241.576 158.502 275.372 200.156 275.372C242.142 275.372 276.013 241.578 276.013 200C276.013 158.419 241.805 124.628 200.156 124.628C158.502 124.628 124.634 158.424 124.634 200Z",
+-                  fill: "url(#paint0_linear_11869_12671)",
+-                  stroke: "url(#paint1_linear_11869_12671)",
+-                  strokeWidth: "2"
+-                }
+-              ),
+-              /* @__PURE__ */ jsxs("defs", { children: [
+-                /* @__PURE__ */ jsxs(
+-                  "linearGradient",
+-                  {
+-                    id: "paint0_linear_11869_12671",
+-                    x1: "200",
+-                    y1: "40",
+-                    x2: "200",
+-                    y2: "360",
+-                    gradientUnits: "userSpaceOnUse",
+-                    children: [
+-                      /* @__PURE__ */ jsx("stop", { stopColor: "white" }),
+-                      /* @__PURE__ */ jsx("stop", { offset: "1", stopColor: "white", stopOpacity: "0.7" })
+-                    ]
+-                  }
+-                ),
+-                /* @__PURE__ */ jsxs(
+-                  "linearGradient",
+-                  {
+-                    id: "paint1_linear_11869_12671",
+-                    x1: "200",
+-                    y1: "40",
+-                    x2: "200",
+-                    y2: "360",
+-                    gradientUnits: "userSpaceOnUse",
+-                    children: [
+-                      /* @__PURE__ */ jsx("stop", { stopColor: "white", stopOpacity: "0" }),
+-                      /* @__PURE__ */ jsx("stop", { offset: "1", stopColor: "white", stopOpacity: "0.7" })
+-                    ]
+-                  }
+-                )
+-              ] })
+-            ]
+-          }
+-        )
+-      ]
+-    }
+-  );
++  return /* @__PURE__ */ jsxs("div", {
++    className: "relative mb-4 flex h-[50px] w-[50px] items-center justify-center rounded-xl border border-ui-border-base bg-ui-bg-subtle text-center shadow-buttons-neutral",
++    role: "img",
++    "aria-label": "Luxe & Lace",
++    children: [
++      /* @__PURE__ */ jsxs("span", {
++        className: "font-serif text-[8px] font-semibold tracking-wide text-ui-fg-base",
++        children: ["LUXE ", /* @__PURE__ */ jsx("span", { className: "text-ui-fg-muted", children: "&" }), " LACE"]
++      }),
++      checked && /* @__PURE__ */ jsx("span", {
++        className: "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-ui-bg-interactive text-xs text-ui-fg-on-color",
++        children: "✓"
++      })
++    ]
++  });
+ }
+ 
+ export {
+diff --git a/dist/home-PBITRB4B.mjs b/dist/home-PBITRB4B.mjs
+index 5f123c04ce318d599f56c806f8c2372ebdc4e8a9..489037606c873761e1c2324f1020963fdcc676d0 100644
+--- a/dist/home-PBITRB4B.mjs
++++ b/dist/home-PBITRB4B.mjs
+@@ -7,20 +7,47 @@ import {
+ import "./chunk-QZ7TP4HQ.mjs";
+ 
+ // src/routes/home/home.tsx
+-import { useEffect, useMemo } from "react";
++import { useEffect, useMemo, useState } from "react";
+ import { useNavigate } from "react-router-dom";
+ import { jsx } from "react/jsx-runtime";
++var luxeGrants = (perms, req) => {
++  if (!Array.isArray(perms)) return false;
++  if (perms.includes("*") || perms.includes(req)) return true;
++  const [resource] = req.split(":");
++  return !!resource && perms.includes(`${resource}:*`);
++};
+ var Home = () => {
+   const navigate = useNavigate();
+   const { hasPermission, isLoading } = usePermissions();
++  const [luxePerms, setLuxePerms] = useState(null);
++  useEffect(() => {
++    let active = true;
++    const loader = window.__sdk?.client?.fetch
++      ? window.__sdk.client.fetch("/admin/admin-access/me")
++      : fetch("/admin/admin-access/me", { credentials: "include" }).then((r) => r.json());
++    Promise.resolve(loader)
++      .then((res) => {
++        if (!active) return;
++        const perms = Array.isArray(res?.permissions) ? res.permissions : [];
++        if (typeof window !== "undefined") window.__luxeAdminPerms = perms;
++        setLuxePerms(perms);
++      })
++      .catch(() => {
++        if (active) setLuxePerms([]);
++      });
++    return () => {
++      active = false;
++    };
++  }, []);
+   const destination = useMemo(() => {
+-    const accessible = DEFAULT_LANDING_ROUTES.find(
+-      (route) => hasPermission(route.permission)
++    if (luxePerms === null) return null;
++    const accessible = DEFAULT_LANDING_ROUTES.find((route) =>
++      luxePerms.length > 0 ? luxeGrants(luxePerms, route.permission) : hasPermission(route.permission)
+     );
+     return accessible?.to ?? "/settings/profile";
+-  }, [hasPermission]);
++  }, [hasPermission, luxePerms]);
+   useEffect(() => {
+-    if (isLoading) {
++    if (isLoading || !destination) {
+       return;
+     }
+     navigate(destination, { replace: true });
+diff --git a/dist/reset-password-27EAKK7M.mjs b/dist/reset-password-27EAKK7M.mjs
+index ed9817cf98202e333a36bb4a75c03ea98e485d51..7233396283d6477a64ad0add842ac127ded68087 100644
+--- a/dist/reset-password-27EAKK7M.mjs
++++ b/dist/reset-password-27EAKK7M.mjs
+@@ -30,81 +30,22 @@ import { decodeToken } from "react-jwt";
+ import { clx } from "@medusajs/ui";
+ import { motion } from "motion/react";
+ import { jsx, jsxs } from "react/jsx-runtime";
+-var LogoBox = ({
+-  className,
+-  checked,
+-  containerTransition = {
+-    duration: 0.8,
+-    delay: 0.5,
+-    ease: [0, 0.71, 0.2, 1.01]
+-  },
+-  pathTransition = {
+-    duration: 0.8,
+-    delay: 0.6,
+-    ease: [0.1, 0.8, 0.2, 1.01]
+-  }
+-}) => {
+-  return /* @__PURE__ */ jsxs(
+-    "div",
+-    {
+-      className: clx(
+-        "relative flex size-14 items-center justify-center rounded-xl bg-ui-button-neutral shadow-buttons-neutral",
+-        "after:button-neutral-gradient after:inset-0 after:content-['']",
+-        className
+-      ),
+-      children: [
+-        checked && /* @__PURE__ */ jsx(
+-          motion.div,
+-          {
+-            className: "absolute right-[-5px] -top-1 flex size-5 items-center justify-center rounded-full border-[0.5px] border-[rgba(3,7,18,0.2)] bg-[#3B82F6] bg-linear-to-b from-white/0 to-white/20 shadow-[0px_1px_2px_0px_rgba(3,7,18,0.12),0px_1px_2px_0px_rgba(255,255,255,0.10)_inset,0px_-1px_5px_0px_rgba(255,255,255,0.10)_inset,0px_0px_0px_0px_rgba(3,7,18,0.06)_inset]",
+-            initial: { opacity: 0, scale: 0.5 },
+-            animate: { opacity: 1, scale: 1 },
+-            transition: containerTransition,
+-            children: /* @__PURE__ */ jsx(
+-              "svg",
+-              {
+-                xmlns: "http://www.w3.org/2000/svg",
+-                width: "20",
+-                height: "20",
+-                viewBox: "0 0 20 20",
+-                fill: "none",
+-                children: /* @__PURE__ */ jsx(
+-                  motion.path,
+-                  {
+-                    d: "M5.8335 10.4167L9.16683 13.75L14.1668 6.25",
+-                    stroke: "white",
+-                    strokeWidth: "1.5",
+-                    strokeLinecap: "round",
+-                    strokeLinejoin: "round",
+-                    initial: { pathLength: 0, opacity: 0 },
+-                    animate: { pathLength: 1, opacity: 1 },
+-                    transition: pathTransition
+-                  }
+-                )
+-              }
+-            )
+-          }
+-        ),
+-        /* @__PURE__ */ jsx(
+-          "svg",
+-          {
+-            width: "36",
+-            height: "38",
+-            viewBox: "0 0 36 38",
+-            fill: "none",
+-            xmlns: "http://www.w3.org/2000/svg",
+-            children: /* @__PURE__ */ jsx(
+-              "path",
+-              {
+-                d: "M30.85 6.16832L22.2453 1.21782C19.4299 -0.405941 15.9801 -0.405941 13.1648 1.21782L4.52043 6.16832C1.74473 7.79208 0 10.802 0 14.0099V23.9505C0 27.198 1.74473 30.1683 4.52043 31.7921L13.1251 36.7822C15.9405 38.4059 19.3903 38.4059 22.2056 36.7822L30.8103 31.7921C33.6257 30.1683 35.3307 27.198 35.3307 23.9505V14.0099C35.41 10.802 33.6653 7.79208 30.85 6.16832ZM17.6852 27.8317C12.8079 27.8317 8.8426 23.8713 8.8426 19C8.8426 14.1287 12.8079 10.1683 17.6852 10.1683C22.5625 10.1683 26.5674 14.1287 26.5674 19C26.5674 23.8713 22.6022 27.8317 17.6852 27.8317Z",
+-                className: "relative fill-ui-button-inverted drop-shadow-xs"
+-              }
+-            )
+-          }
+-        )
+-      ]
+-    }
+-  );
++var LogoBox = ({ className, checked }) => {
++  return /* @__PURE__ */ jsxs("div", {
++    className: clx("relative flex size-14 items-center justify-center rounded-xl border border-ui-border-base bg-ui-bg-subtle px-1 text-center shadow-buttons-neutral", className),
++    role: "img",
++    "aria-label": "Luxe & Lace",
++    children: [
++      /* @__PURE__ */ jsxs("span", {
++        className: "font-serif text-[10px] font-semibold tracking-wide text-ui-fg-base",
++        children: ["LUXE ", /* @__PURE__ */ jsx("span", { className: "text-ui-fg-muted", children: "&" }), " LACE"]
++      }),
++      checked && /* @__PURE__ */ jsx("span", {
++        className: "absolute -right-1 -top-1 flex size-5 items-center justify-center rounded-full bg-ui-bg-interactive text-xs text-ui-fg-on-color",
++        children: "✓"
++      })
++    ]
++  });
+ };
+ 
+ // src/routes/reset-password/reset-password.tsx

@@ -1,18 +1,17 @@
 "use client"
 
 import { HttpTypes } from "@medusajs/types"
-import Image from "next/image"
 import useEmblaCarousel from "embla-carousel-react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { useCallback, useEffect, useState } from "react"
-import { getStoreImageUrl } from "@lib/util/get-store-image-url"
-import { BLUR_PLACEHOLDER } from "@lib/util/image-blur"
+import StoreMediaImage from "@modules/common/components/store-media-image"
 
 type ImageGalleryProps = {
   images: HttpTypes.StoreProductImage[]
+  metadata: unknown
 }
 
-const ImageGallery = ({ images }: ImageGalleryProps) => {
+const ImageGallery = ({ images, metadata }: ImageGalleryProps) => {
   const [viewportRef, carouselApi] = useEmblaCarousel({ loop: false })
   const [selectedIndex, setSelectedIndex] = useState(0)
   const onSelect = useCallback(() => {
@@ -65,15 +64,14 @@ const ImageGallery = ({ images }: ImageGalleryProps) => {
                   id={image.id}
                 >
                   {image.url ? (
-                    <Image
-                      src={getStoreImageUrl(image.url)}
-                      preload={index === 0}
-                      placeholder="blur"
-                      blurDataURL={BLUR_PLACEHOLDER}
-                      className="object-cover"
+                    <StoreMediaImage
+                      metadata={metadata}
+                      originalUrl={image.url}
+                      use="pdpGallery"
                       alt={`${index === 0 ? "Front" : "Detail"} view of product`}
-                      fill
-                      sizes="(max-width: 767px) 100vw, 58vw"
+                      className="absolute inset-0 h-full w-full object-cover"
+                      priority={index === 0}
+                      loading={index === 0 ? undefined : "lazy"}
                     />
                   ) : null}
                 </div>

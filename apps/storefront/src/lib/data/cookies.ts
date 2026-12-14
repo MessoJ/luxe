@@ -1,5 +1,18 @@
 import "server-only"
-import { cookies as nextCookies } from "next/headers"
+import { cookies as nextCookies, headers as nextHeaders } from "next/headers"
+import { resolveSecureCookieFlag } from "@lib/util/cookie-security"
+
+export const shouldUseSecureCookie = async (): Promise<boolean> => {
+  const hdrs = await nextHeaders()
+  return resolveSecureCookieFlag({
+    forwardedProto: hdrs.get("x-forwarded-proto"),
+    origin: hdrs.get("origin"),
+    referer: hdrs.get("referer"),
+    host: hdrs.get("x-forwarded-host") ?? hdrs.get("host"),
+    baseUrl: process.env.NEXT_PUBLIC_BASE_URL,
+    nodeEnv: process.env.NODE_ENV,
+  })
+}
 
 export const getAuthHeaders = async (): Promise<
   { authorization: string } | Record<string, never>
@@ -61,7 +74,7 @@ export const setAuthToken = async (token: string) => {
     maxAge: 60 * 60 * 24 * 7,
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: await shouldUseSecureCookie(),
   })
 }
 
@@ -89,7 +102,7 @@ export const setPendingCustomer = async (customer: PendingCustomer) => {
     maxAge: 60 * 60 * 24,
     httpOnly: true,
     sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
+    secure: await shouldUseSecureCookie(),
   })
 }
 
@@ -128,7 +141,7 @@ export const setCartId = async (cartId: string) => {
     maxAge: 60 * 60 * 24 * 7,
     httpOnly: true,
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure: await shouldUseSecureCookie(),
   })
 }
 

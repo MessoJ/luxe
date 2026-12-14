@@ -1,69 +1,28 @@
-"use client"
-
-import React, { useActionState } from "react";
-
-import Input from "@modules/common/components/input"
-
-import AccountInfo from "../account-info"
 import { HttpTypes } from "@medusajs/types"
-// import { updateCustomer } from "@lib/data/customer"
 
-type MyInformationProps = {
+type ProfileEmailProps = {
   customer: HttpTypes.StoreCustomer
 }
 
-const ProfileEmail: React.FC<MyInformationProps> = ({ customer }) => {
-  const [successState, setSuccessState] = React.useState(false)
-
-  // TODO: It seems we don't support updating emails now?
-  const updateCustomerEmail = (
-    _currentState: Record<string, unknown>,
-    _formData: FormData
-  ) => {
-    try {
-      // email: formData.get("email") as string
-      setSuccessState(true)
-      return { success: true, error: null }
-    } catch (error) {
-      setSuccessState(false)
-      return { success: false, error: String(error) }
-    }
-  }
-
-  const [state, formAction] = useActionState(updateCustomerEmail, {
-    error: null as string | null,
-    success: false,
-  })
-
-  const clearState = () => {
-    setSuccessState(false)
-  }
-
+export default function ProfileEmail({ customer }: ProfileEmailProps) {
   return (
-    <form action={formAction} className="w-full">
-      <AccountInfo
-        label="Email"
-        currentInfo={`${customer.email}`}
-        isSuccess={successState}
-        isError={!!state.error}
-        errorMessage={state.error || undefined}
-        clearState={clearState}
-        data-testid="account-email-editor"
+    <section
+      className="text-small-regular space-y-2"
+      aria-labelledby="profile-email-label"
+      data-testid="account-email-editor"
+    >
+      <h2
+        id="profile-email-label"
+        className="uppercase text-ui-fg-base"
       >
-        <div className="grid grid-cols-1 gap-y-2">
-          <Input
-            label="Email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            required
-            defaultValue={customer.email}
-            data-testid="email-input"
-          />
-        </div>
-      </AccountInfo>
-    </form>
+        Email
+      </h2>
+      <p className="font-semibold" data-testid="current-info">
+        {customer.email}
+      </p>
+      <p className="text-ui-fg-subtle">
+        Email changes are not available from your account yet.
+      </p>
+    </section>
   )
 }
-
-export default ProfileEmail

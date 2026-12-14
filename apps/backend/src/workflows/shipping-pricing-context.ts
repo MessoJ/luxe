@@ -5,6 +5,7 @@ import {
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { StepResponse } from "@medusajs/framework/workflows-sdk"
+import { getLuxeStorefrontSettings } from "../lib/storefront-settings"
 
 async function getCartItemTotal(
   cartId: string,
@@ -39,10 +40,17 @@ async function getCartItemTotal(
 const setShippingPricingContext = async (
   { input }: { input: { cart_id: string } },
   { container }: { container: MedusaContainer }
-) =>
-  new StepResponse({
-    luxe_cart_item_total: await getCartItemTotal(input.cart_id, container),
+) => {
+  const [luxeCartItemTotal, settings] = await Promise.all([
+    getCartItemTotal(input.cart_id, container),
+    getLuxeStorefrontSettings(container),
+  ])
+
+  return new StepResponse({
+    luxe_cart_item_total: luxeCartItemTotal,
+    luxe_free_delivery_threshold_kes: settings.free_delivery_threshold.amount,
   })
+}
 
 calculateShippingOptionsPricesWorkflow.hooks.setCalculatedShippingPricingContext(
   setShippingPricingContext

@@ -1,11 +1,9 @@
 "use client"
 import { createTransferRequest } from "@lib/data/orders"
 import { CheckCircleMiniSolid, XCircleSolid } from "@medusajs/icons"
-import { Heading, IconButton, Input, Text } from "@modules/common/components/ui"
-import { useActionState } from "react"
-// TODO: Re-add Toaster component when needed
 import { SubmitButton } from "@modules/checkout/components/submit-button"
-import { useState } from "react"
+import { Heading, IconButton, Input, Text } from "@modules/common/components/ui"
+import { useActionState, useState } from "react"
 
 export default function TransferRequestForm() {
   const [showSuccess, setShowSuccess] = useState(false)
@@ -29,27 +27,34 @@ export default function TransferRequestForm() {
   )
 
   return (
-    <div className="flex flex-col gap-y-4 w-full">
-      <div className="grid sm:grid-cols-2 items-center gap-x-8 gap-y-4 w-full">
+    <div className="flex w-full flex-col gap-y-4 rounded-card border border-line bg-canvas p-5">
+      <div className="grid w-full items-center gap-x-8 gap-y-4 sm:grid-cols-2">
         <div className="flex flex-col gap-y-1">
-          <Heading level="h3" className="!text-sm font-semibold text-neutral-950">
+          <Heading
+            level="h3"
+            className="font-serif text-[20px] font-normal leading-7 text-ink"
+          >
             Order transfers
           </Heading>
-          <p className="text-small-regular text-neutral-500">
-            Can&apos;t find the order you are looking for?
-            <br /> Connect an order to your account.
+          <p className="text-[13px] leading-[19px] text-ink-muted">
+            Checked out as a guest earlier? Enter your order ID to link it to
+            this account.
           </p>
         </div>
         <form
           action={formAction}
-          className="flex flex-col gap-y-1 sm:items-end"
+          className="flex flex-col gap-y-2 sm:items-end"
         >
-          <div className="flex flex-col gap-y-2 w-full">
-            <Input className="w-full" name="order_id" placeholder="Order ID" />
+          <div className="flex w-full flex-col gap-y-2.5 sm:flex-row sm:items-center sm:gap-x-2">
+            <Input
+              className="h-10 w-full rounded-tile bg-surface"
+              name="order_id"
+              placeholder="Order ID (e.g. order_01...)"
+            />
             <SubmitButton
               variant="secondary"
               size="small"
-              className="w-fit whitespace-nowrap self-end"
+              className="h-10 shrink-0 whitespace-nowrap rounded-pill border border-line bg-surface px-4 text-ink hover:bg-elevated"
             >
               Request transfer
             </SubmitButton>
@@ -57,20 +62,20 @@ export default function TransferRequestForm() {
         </form>
       </div>
       {!state.success && state.error && (
-        <Text className="text-base-regular text-rose-500 text-right">
+        <Text className="text-[13px] text-danger sm:text-right">
           {state.error}
         </Text>
       )}
       {showSuccess && (
-        <div className="flex justify-between p-4 bg-neutral-50 shadow-borders-base w-full self-stretch items-center">
-          <div className="flex gap-x-2 items-center">
-            <CheckCircleMiniSolid className="w-4 h-4 text-emerald-500" />
-            <div className="flex flex-col gap-y-1">
-              <Text className="text-medim-pl text-neutral-950">
+        <div className="flex w-full items-center justify-between self-stretch rounded-tile border border-emerald-200 bg-emerald-50 p-4">
+          <div className="flex items-center gap-x-2.5">
+            <CheckCircleMiniSolid className="h-4 w-4 text-emerald-600" />
+            <div className="flex flex-col gap-y-0.5">
+              <Text className="text-[13px] font-semibold text-ink">
                 Transfer for order {state.order?.id} requested
               </Text>
-              <Text className="text-base-regular text-neutral-600">
-                Transfer request email sent to {state.order?.email}
+              <Text className="text-[12px] text-ink-muted">
+                Transfer confirmation email sent to {state.order?.email}
               </Text>
             </div>
           </div>
@@ -78,7 +83,7 @@ export default function TransferRequestForm() {
             className="h-fit"
             onClick={() => setShowSuccess(false)}
           >
-            <XCircleSolid className="w-4 h-4 text-neutral-500" />
+            <XCircleSolid className="h-4 w-4 text-ink-muted" />
           </IconButton>
         </div>
       )}

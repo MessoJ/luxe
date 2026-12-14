@@ -1,4 +1,7 @@
+"use client"
+
 import { login } from "@lib/data/customer"
+import OAuthButtons from "@modules/account/components/oauth-buttons"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
@@ -14,26 +17,30 @@ const Login = ({ setCurrentView }: Props) => {
 
   return (
     <div
-      className="max-w-sm w-full flex flex-col items-center"
+      className="flex w-full flex-col items-center"
       data-testid="login-page"
     >
-      <h1 className="mb-6 text-[28px] leading-8 font-bold text-ink">
+      <h1 className="font-serif text-[28px] font-normal leading-8 text-ink">
         Welcome back
       </h1>
-      <p className="mb-8 text-center text-[15px] leading-[22px] text-ink-muted">
+      <p className="mt-2 mb-6 text-center text-[14px] leading-[20px] text-ink-muted">
         Sign in to view your orders and account details.
       </p>
+
       {message?.state === "verification_required" && (
         <div
-          className="w-full mb-6 text-center text-base-regular text-ui-fg-base bg-ui-bg-subtle border border-ui-border-base rounded-rounded p-4"
+          className="mb-5 w-full rounded-tile border border-line bg-canvas p-4 text-center text-[13px] leading-[19px] text-ink"
           data-testid="login-verification-message"
         >
           We sent a verification link to <strong>{message.email}</strong>.
           Please verify your email, then sign in.
         </div>
       )}
-      <form className="w-full" action={formAction}>
-        <div className="flex flex-col w-full gap-y-2">
+
+      <OAuthButtons mode="signin" />
+
+      <form className="mt-4 w-full" action={formAction}>
+        <div className="flex w-full flex-col gap-y-3">
           <Input
             label="Email"
             name="email"
@@ -56,15 +63,20 @@ const Login = ({ setCurrentView }: Props) => {
           error={message?.state === "error" ? message.error : null}
           data-testid="login-error-message"
         />
-        <SubmitButton data-testid="sign-in-button" className="w-full mt-6">
+        <SubmitButton
+          data-testid="sign-in-button"
+          className="mt-5 h-11 w-full rounded-pill"
+        >
           Sign in
         </SubmitButton>
       </form>
-      <span className="text-center text-ui-fg-base text-small-regular mt-6">
-        Not a member?{" "}
+
+      <span className="mt-5 text-center text-[13px] text-ink-muted">
+        Not a member yet?{" "}
         <button
+          type="button"
           onClick={() => setCurrentView(LOGIN_VIEW.REGISTER)}
-          className="underline"
+          className="font-medium text-ink underline underline-offset-4 hover:opacity-80"
           data-testid="register-button"
         >
           Join us

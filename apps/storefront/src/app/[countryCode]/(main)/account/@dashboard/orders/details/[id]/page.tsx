@@ -1,4 +1,8 @@
-import { retrieveOrder } from "@lib/data/orders"
+import {
+  listOrderReturnShippingOptions,
+  retrieveOrder,
+  retrieveOrderShipment,
+} from "@lib/data/orders"
 import OrderDetailsTemplate from "@modules/order/templates/order-details-template"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -29,5 +33,27 @@ export default async function OrderDetailPage(props: Props) {
     notFound()
   }
 
-  return <OrderDetailsTemplate order={order} />
+  const tracking = await retrieveOrderShipment(params.id)
+    .then((shipment) => ({ shipment, error: undefined }))
+    .catch((error: unknown) => ({
+      shipment: null,
+      error: error instanceof Error ? error.message : String(error),
+    }))
+
+  const returnOptions = await listOrderReturnShippingOptions(params.id)
+    .then((options) => ({ options, error: undefined }))
+    .catch((error: unknown) => ({
+      options: [],
+      error: error instanceof Error ? error.message : String(error),
+    }))
+
+  return (
+    <OrderDetailsTemplate
+      order={order}
+      shipment={tracking.shipment}
+      trackingError={tracking.error}
+      returnShippingOptions={returnOptions.options}
+      returnOptionsError={returnOptions.error}
+    />
+  )
 }

@@ -467,6 +467,7 @@ medusaIntegrationTestRunner({
             postal_code: "00100",
             phone: "+254700000000",
           },
+          metadata: { discreet_packaging: true },
         },
       });
       await addShippingMethodToCartWorkflow(container).run({
@@ -637,6 +638,25 @@ medusaIntegrationTestRunner({
       return orders[0];
     };
 
+    it("reconciles a pending Paystack session through the Admin workflow", async () => {
+      const { paymentSession } = await createPaymentCart(
+        "paystack-reconcile@test.local",
+      )
+      const response = await api.post(
+        `/admin/luxe-payments/${paymentSession.id}/reconcile`,
+        {},
+        { headers: adminHeaders },
+      )
+
+      expect(response.status).toBe(200)
+      expect(response.data.payment_session).toMatchObject({
+        id: paymentSession.id,
+        provider_id: providerId,
+        status: "authorized",
+      })
+      expect(response.data.payment_id).toBeTruthy()
+    })
+
     it("verifies and processes Paystack webhooks idempotently", async () => {
       const { cartId, paymentSession } =
         await createPaymentCart(paymentTestEmail);
@@ -774,6 +794,20 @@ medusaIntegrationTestRunner({
       expect(adminOrders.status).toBe(200);
       expect(adminOrders.data.orders).toHaveLength(1);
       expect(adminOrders.data.orders[0].id).toBe(orders[0].order_id);
+
+      const adminOrderDetails = await api.get(
+        `/admin/orders/${orders[0].order_id}?fields=id,metadata,shipping_methods.id,shipping_methods.name`,
+        { headers: adminHeaders },
+      );
+      expect(adminOrderDetails.status).toBe(200);
+      expect(adminOrderDetails.data.order.metadata).toMatchObject({
+        discreet_packaging: true,
+      });
+      expect(
+        adminOrderDetails.data.order.shipping_methods.map(
+          (method: { name: string }) => method.name,
+        ),
+      ).toContain("Paystack webhook integration");
     });
 
     it("refunds captured payments before cancellation and exposes the refund in Admin", async () => {

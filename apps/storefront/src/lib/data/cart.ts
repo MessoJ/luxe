@@ -4,6 +4,7 @@ import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
+import { headers as nextHeaders } from "next/headers"
 import { redirect } from "next/navigation"
 import {
   getAuthHeaders,
@@ -16,6 +17,13 @@ import {
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
 import { getSiteOrigin } from "@lib/util/site"
+import { resolveCheckoutCallbackOrigin } from "@lib/util/cookie-security"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import { z } from "zod"
+import {
+  LUXE_DARAJA_PROVIDER_ID,
+  LUXE_PAYSTACK_PROVIDER_ID,
+} from "@lib/constants"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -29,7 +37,7 @@ export async function retrieveCart(
 ) {
   const id = cartId || (await getCartId())
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+    "*items, *region, *items.product, +items.product.metadata, *items.variant, *items.thumbnail, *items.metadata, +items.total, +item_total, *promotions, +shipping_methods.name"
 
   if (!id) {
     return null
@@ -160,6 +168,53 @@ export async function addToCart({
       revalidateTag(fulfillmentCacheTag, { expire: 0 })
     })
     .catch(medusaError)
+}
+
+export async function addLookToCart({
+  countryCode,
+  lookId,
+  pieces,
+}: {
+  countryCode: string
+  lookId: string
+  pieces: { look_item_id: string; variant_id: string }[]
+}) {
+  if (!lookId || pieces.length < 2 || pieces.length > 3) {
+    throw new Error("Select every piece in the look before adding it")
+  }
+
+  const cart = await getOrSetCart(countryCode)
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+
+  const response = await sdk.client.fetch<unknown>(
+    `/store/carts/${encodeURIComponent(cart.id)}/looks/${encodeURIComponent(lookId)}`,
+    {
+      method: "POST",
+      body: { pieces },
+      headers,
+    },
+  )
+
+  z.object({ cart: z.object({ id: z.string() }) }).parse(response)
+
+  const updatedCart = await retrieveCart(cart.id, undefined, {
+    cache: "no-store",
+  })
+  if (!updatedCart) {
+    throw new Error(
+      "The look was added, but the updated bag could not be loaded",
+    )
+  }
+
+  const cartCacheTag = await getCacheTag("carts")
+  revalidateTag(cartCacheTag, { expire: 0 })
+
+  const fulfillmentCacheTag = await getCacheTag("fulfillment")
+  revalidateTag(fulfillmentCacheTag, { expire: 0 })
+
+  return updatedCart
 }
 
 export async function updateLineItem({
@@ -316,15 +371,26 @@ export async function initiatePaymentSession(
     ...(await getAuthHeaders()),
   }
 
-  if (data.provider_id === "pp_luxe-paystack_paystack" && !cart.email) {
+  if (data.provider_id === LUXE_PAYSTACK_PROVIDER_ID && !cart.email) {
     return {
       ok: false,
       error: "Add your email address before continuing to Paystack.",
     }
   }
 
+  if (
+    data.provider_id === LUXE_DARAJA_PROVIDER_ID &&
+    !cart.shipping_address?.phone
+  ) {
+    return {
+      ok: false,
+      error:
+        "Add a mobile number to your delivery address before choosing M-Pesa.",
+    }
+  }
+
   let paymentData = data
-  if (data.provider_id === "pp_luxe-paystack_paystack") {
+  if (data.provider_id === LUXE_PAYSTACK_PROVIDER_ID) {
     const callback = await buildPaystackCallbackUrl(cart)
     if ("error" in callback) {
       return { ok: false, error: callback.error }
@@ -341,15 +407,82 @@ export async function initiatePaymentSession(
     }
   }
 
-  await sdk.store.payment
-    .initiatePaymentSession(cart, paymentData, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+  if (data.provider_id === LUXE_DARAJA_PROVIDER_ID) {
+    paymentData = {
+      ...paymentData,
+      data: {
+        ...paymentData.data,
+        phone_number: cart.shipping_address?.phone,
+      },
+    }
+  }
 
-  return { ok: true }
+  try {
+    await sdk.store.payment
+      .initiatePaymentSession(cart, paymentData, {}, headers)
+    const cartCacheTag = await getCacheTag("carts")
+    revalidateTag(cartCacheTag, { expire: 0 })
+    return { ok: true }
+  } catch (cause) {
+    console.error("Failed to initiate payment session:", cause)
+    return {
+      ok: false,
+      error: formatCustomerError(
+        cause,
+        "Could not start payment session. Please try again.",
+      ),
+    }
+  }
+}
+
+export async function getMpesaPaymentStatus(cartId: string): Promise<{
+  status: "pending" | "captured" | "failed" | "error"
+}> {
+  if (!cartId) {
+    return { status: "error" }
+  }
+
+  try {
+    const headers = {
+      ...(await getAuthHeaders()),
+    }
+    const response = await sdk.client.fetch<{ status?: string }>(
+      `/store/carts/${cartId}/mpesa-status`,
+      {
+        method: "GET",
+        headers,
+        cache: "no-store",
+      },
+    )
+
+    if (
+      response?.status === "pending" ||
+      response?.status === "captured" ||
+      response?.status === "failed"
+    ) {
+      return { status: response.status }
+    }
+
+    return { status: "error" }
+  } catch {
+    return { status: "error" }
+  }
+}
+
+export async function resendMpesaPrompt(
+  cartId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const cart = await retrieveCart(cartId)
+  if (!cart) {
+    return {
+      ok: false,
+      error: "We could not find your cart. Refresh the page and try again.",
+    }
+  }
+
+  return initiatePaymentSession(cart, {
+    provider_id: LUXE_DARAJA_PROVIDER_ID,
+  })
 }
 
 async function buildPaystackCallbackUrl(
@@ -367,17 +500,20 @@ async function buildPaystackCallbackUrl(
     }
   }
 
-  const origin = new URL(await getSiteOrigin())
-  if (
-    origin.protocol !== "https:" &&
-    !(origin.protocol === "http:" && origin.hostname === "localhost")
-  ) {
-    return {
-      error: "Secure checkout is unavailable for this storefront URL.",
-    }
+  const hdrs = await nextHeaders()
+  const resolved = resolveCheckoutCallbackOrigin({
+    origin: hdrs.get("origin"),
+    forwardedProto: hdrs.get("x-forwarded-proto"),
+    forwardedHost: hdrs.get("x-forwarded-host"),
+    host: hdrs.get("host"),
+    fallbackOrigin: await getSiteOrigin(),
+  })
+
+  if ("error" in resolved) {
+    return resolved
   }
 
-  const callback = new URL("/api/paystack-return", origin)
+  const callback = new URL("/api/paystack-return", resolved.origin)
   callback.searchParams.set("cart_id", cart.id)
   callback.searchParams.set("country_code", countryCode)
   return { url: callback.toString() }

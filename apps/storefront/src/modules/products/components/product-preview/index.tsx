@@ -30,18 +30,27 @@ export default async function ProductPreview({
   })
 
   return (
-    <LocalizedClientLink href={`/products/${product.handle}`} className="group">
+    <LocalizedClientLink
+      href={`/products/${product.handle}`}
+      className="group"
+      prefetch={false}
+    >
       <div data-testid="product-wrapper">
         <Thumbnail
           thumbnail={product.thumbnail}
           images={product.images}
+          mediaMetadata={product.metadata}
+          mediaUse="productTile"
           alt={product.title}
           size="full"
           isFeatured={isFeatured}
           loading={eagerLoadImage ? "eager" : "lazy"}
         />
-        <div className="flex txt-compact-medium mt-4 justify-between">
-          <Text className="text-ui-fg-subtle" data-testid="product-title">
+        <div className="mt-3 flex flex-col gap-1">
+          <Text
+            className="line-clamp-2 text-[14px] leading-[20px] text-ink"
+            data-testid="product-title"
+          >
             {product.title}
           </Text>
           <div className="flex items-center gap-x-2">

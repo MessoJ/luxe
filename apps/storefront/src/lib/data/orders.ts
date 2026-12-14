@@ -5,6 +5,31 @@ import medusaError from "@lib/util/medusa-error"
 import { getAuthHeaders, getCacheOptions } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
+export type ShipmentStatus =
+  | "accepted"
+  | "packing"
+  | "dispatched"
+  | "out_for_delivery"
+  | "delivered"
+
+export type ShipmentEvent = {
+  event_id: string | null
+  status: ShipmentStatus
+  source: string
+  courier: string | null
+  estimated_delivery_at: string | null
+  occurred_at: string
+}
+
+export type OrderShipment = {
+  id: string
+  order_id: string
+  status: ShipmentStatus
+  courier: string | null
+  estimated_delivery_at: string | null
+  events: { milestones: ShipmentEvent[] }
+}
+
 export const retrieveOrder = async (id: string) => {
   const headers = {
     ...(await getAuthHeaders()),
@@ -19,7 +44,7 @@ export const retrieveOrder = async (id: string) => {
       method: "GET",
       query: {
         fields:
-          "*payment_collections.payments,*items,*items.metadata,*items.variant,*items.product",
+          "*payment_collections.payments,*items,*items.detail,*items.metadata,*items.variant,*items.product,+items.product.metadata,*shipping_address,cart.id",
       },
       headers,
       next,
@@ -27,6 +52,51 @@ export const retrieveOrder = async (id: string) => {
     })
     .then(({ order }) => order)
     .catch((err) => medusaError(err))
+}
+
+export const retrieveOrderShipment = async (
+  id: string
+): Promise<OrderShipment | null> => {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+
+  const { shipment } = await sdk.client.fetch<{
+    shipment: OrderShipment | null
+  }>(`/store/customers/me/orders/${encodeURIComponent(id)}/tracking`, {
+    method: "GET",
+    headers,
+    cache: "no-store",
+  })
+
+  return shipment
+}
+
+export const listOrderReturnShippingOptions = async (id: string) => {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+  const { order } = await sdk.client.fetch<
+    HttpTypes.StoreOrderResponse & {
+      order: HttpTypes.StoreOrder & { cart?: { id: string } | null }
+    }
+  >(`/store/orders/${encodeURIComponent(id)}`, {
+    method: "GET",
+    query: { fields: "id,cart.id" },
+    headers,
+    cache: "no-store",
+  })
+
+  if (!order.cart?.id) {
+    return []
+  }
+
+  const { shipping_options } = await sdk.store.fulfillment.listCartOptions(
+    { cart_id: order.cart.id, is_return: true },
+    headers,
+  )
+
+  return shipping_options
 }
 
 export const listOrders = async (

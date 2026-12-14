@@ -65,14 +65,16 @@ const Item = ({
           <Thumbnail
             thumbnail={item.thumbnail}
             images={item.variant?.product?.images}
+            mediaMetadata={item.product?.metadata}
+            mediaUse="cartThumbnail"
             size="square"
             loading="eager"
           />
         </LocalizedClientLink>
         <div className="flex min-w-0 flex-col justify-between gap-3">
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <Text className="text-[15px] font-semibold leading-[20px] text-ink">
+            <div className="min-w-0 flex-1">
+              <Text className="truncate text-[15px] font-semibold leading-[20px] text-ink">
                 {item.product_title}
               </Text>
               <LineItemOptions variant={item.variant} />
@@ -82,11 +84,13 @@ const Item = ({
                 </p>
               ) : null}
             </div>
-            <LineItemPrice
-              item={item}
-              style="tight"
-              currencyCode={currencyCode}
-            />
+            <div className="shrink-0 whitespace-nowrap text-right">
+              <LineItemPrice
+                item={item}
+                style="tight"
+                currencyCode={currencyCode}
+              />
+            </div>
           </div>
           <div className="flex items-center justify-between">
             <CartItemSelect
@@ -117,6 +121,8 @@ const Item = ({
           <Thumbnail
             thumbnail={item.thumbnail}
             images={item.variant?.product?.images}
+            mediaMetadata={item.product?.metadata}
+            mediaUse="cartThumbnail"
             size="square"
             loading="lazy"
           />
@@ -168,6 +174,8 @@ const Item = ({
           <Thumbnail
             thumbnail={item.thumbnail}
             images={item.variant?.product?.images}
+            mediaMetadata={item.product?.metadata}
+            mediaUse="cartThumbnail"
             size="square"
             loading="eager"
           />

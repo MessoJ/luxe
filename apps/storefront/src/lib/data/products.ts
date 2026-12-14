@@ -58,6 +58,7 @@ export const listProducts = async ({
 
   const next = {
     ...(await getCacheOptions("products")),
+    revalidate: 60,
   }
 
   return sdk.client
@@ -70,7 +71,7 @@ export const listProducts = async ({
           offset,
           region_id: region?.id,
           fields:
-            "*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,*variants.images,*variants.options,+metadata,+tags,",
+            "*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,*variants.images,*variants.options,+metadata,+tags,*categories,",
           ...queryParams,
         },
         headers,
@@ -95,9 +96,13 @@ export const listProducts = async ({
 export async function listProductsByIds({
   countryCode,
   productIds,
+  cache = "no-store",
+  revalidate = 60,
 }: {
   countryCode: string
   productIds: string[]
+  cache?: "force-cache" | "no-store"
+  revalidate?: number
 }): Promise<HttpTypes.StoreProduct[]> {
   const ids = Array.from(new Set(productIds.filter(Boolean)))
   if (!ids.length) {
@@ -121,10 +126,12 @@ export async function listProductsByIds({
       limit: ids.length,
       region_id: region.id,
       fields:
-        "+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,*variants.options,+metadata,*options",
+        "*variants.calculated_price,+variants.inventory_quantity,+variants.manage_inventory,+variants.allow_backorder,*variants.options,+metadata,*options,*categories",
     },
     headers,
-    cache: "no-store",
+    ...(cache === "no-store"
+      ? { cache: "no-store" as const }
+      : { cache: "force-cache" as const, next: { revalidate } }),
   })
   return products
 }

@@ -1,10 +1,8 @@
 import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
-import Image from "next/image"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { getStoreImageUrl } from "@lib/util/get-store-image-url"
-import { BLUR_PLACEHOLDER } from "@lib/util/image-blur"
+import StoreMediaImage from "@modules/common/components/store-media-image"
 
 const getCompareAtPrice = (product: HttpTypes.StoreProduct) => {
   const amount = product.metadata?.compare_at_price_kes
@@ -48,21 +46,20 @@ export default function CatalogGrid({
           <li key={product.id}>
             <LocalizedClientLink
               href={`/products/${product.handle}`}
+              prefetch={false}
               className="group block rounded-card focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
               aria-label={`View ${product.title}`}
             >
               <div className="relative aspect-[4/5] overflow-hidden rounded-card bg-surface-muted">
                 {product.thumbnail ? (
-                  <Image
-                    src={getStoreImageUrl(product.thumbnail)}
+                  <StoreMediaImage
+                    metadata={product.metadata}
+                    originalUrl={product.thumbnail}
+                    use="productTile"
                     alt={product.title}
-                    fill
-                    preload={index === 0}
-                    sizes="(max-width: 767px) 48vw, 30vw"
-                    loading={index < 3 ? "eager" : "lazy"}
-                    className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-                    placeholder="blur"
-                    blurDataURL={BLUR_PLACEHOLDER}
+                    className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    priority={index === 0}
+                    loading={index > 0 ? "lazy" : undefined}
                   />
                 ) : (
                   <div className="flex size-full items-center justify-center px-5 text-center text-sm text-ink-muted">

@@ -24,12 +24,17 @@ export default function CollectionTemplate({
   const sort = sortBy || "created_at"
 
   return (
-    <div className="flex flex-col small:flex-row small:items-start py-6 content-container">
+    <div className="content-container flex flex-col gap-5 pb-32 pt-6 md:pb-16 md:pt-10">
+      <div className="space-y-2 border-b border-line pb-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+          Collection
+        </p>
+        <h1 className="font-serif text-[32px] font-normal leading-[38px] text-ink md:text-[42px] md:leading-[48px]">
+          {collection.title}
+        </h1>
+      </div>
       <RefinementList sortBy={sort} hideOptionsPicker />
       <div className="w-full">
-        <div className="mb-8 text-2xl-semi">
-          <h1>{collection.title}</h1>
-        </div>
         <Suspense
           fallback={
             <SkeletonProductGrid

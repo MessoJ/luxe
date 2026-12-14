@@ -4,6 +4,7 @@ import { Container, Label } from "@modules/common/components/ui"
 import Checkbox from "@modules/common/components/checkbox"
 import Input from "@modules/common/components/input"
 import { mapKeys } from "lodash"
+import { Lock } from "lucide-react"
 import React, { useMemo, useState } from "react"
 import AddressSelect from "../address-select"
 
@@ -156,7 +157,7 @@ const ShippingAddressForm = ({
           />
         </Container>
       )}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-4">
         <Input
           label="First name"
           name="shipping_address.first_name"
@@ -175,7 +176,7 @@ const ShippingAddressForm = ({
           required
           data-testid="shipping-last-name-input"
         />
-        <label className="col-span-2 flex min-w-0 flex-col gap-y-1">
+        <label className="col-span-2 flex min-w-0 flex-col gap-y-1.5">
           <Label
             htmlFor="shipping_address.city"
             className="text-[13px] leading-[18px] text-ink-muted"
@@ -194,7 +195,7 @@ const ShippingAddressForm = ({
             required
             aria-required="true"
             data-testid="shipping-city-select"
-            className="h-11 w-full rounded-tile border border-line bg-surface px-4 text-[15px] leading-[22px] text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="h-11 w-full rounded-tile border border-line bg-surface px-4 text-[15px] leading-[22px] text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/20"
           >
             <option value="">Select a delivery area or town</option>
             {shippingAreas.map((area) => (
@@ -207,24 +208,26 @@ const ShippingAddressForm = ({
             ))}
           </select>
         </label>
-        <Input
-          label="Street, estate, or building"
-          name="shipping_address.address_1"
-          autoComplete="street-address"
-          value={formData["shipping_address.address_1"]}
-          onChange={handleChange}
-          required
-          data-testid="shipping-address-input"
-        />
-        <Input
-          label="Postal code"
-          name="shipping_address.postal_code"
-          autoComplete="postal-code"
-          value={formData["shipping_address.postal_code"]}
-          onChange={handleChange}
-          data-testid="shipping-postal-code-input"
-        />
-        <div className="col-span-2 -mt-2 text-small-regular text-ink-muted">
+        <div className="col-span-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
+          <Input
+            label="Street, estate, or building"
+            name="shipping_address.address_1"
+            autoComplete="street-address"
+            value={formData["shipping_address.address_1"]}
+            onChange={handleChange}
+            required
+            data-testid="shipping-address-input"
+          />
+          <Input
+            label="Postal code"
+            name="shipping_address.postal_code"
+            autoComplete="postal-code"
+            value={formData["shipping_address.postal_code"]}
+            onChange={handleChange}
+            data-testid="shipping-postal-code-input"
+          />
+        </div>
+        <div className="col-span-2 -mt-1 text-[12px] leading-4 text-ink-muted">
           Include a nearby landmark to help the delivery team find the address.
         </div>
         <input
@@ -238,7 +241,7 @@ const ShippingAddressForm = ({
           value={formData["shipping_address.province"]}
         />
       </div>
-      <div className="my-8">
+      <div className="my-5">
         <Checkbox
           label="Billing address same as shipping address"
           name="same_as_billing"
@@ -247,7 +250,7 @@ const ShippingAddressForm = ({
           data-testid="billing-address-checkbox"
         />
       </div>
-      <div className="grid grid-cols-2 gap-4 mb-4">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
         <Input
           label="Email"
           name="email"
@@ -269,7 +272,7 @@ const ShippingAddressForm = ({
           data-testid="shipping-phone-input"
         />
       </div>
-      <div className="my-8">
+      <div className="mt-5 rounded-tile border border-line bg-surface px-4 py-3.5">
         <Checkbox
           label="Discreet packaging (on by default)"
           name="discreet_packaging"
@@ -277,6 +280,10 @@ const ShippingAddressForm = ({
           onChange={(event) => setDiscreetPackaging(event.target.checked)}
           data-testid="discreet-packaging-checkbox"
         />
+        <p className="mt-1.5 flex items-center gap-1.5 pl-8 text-[12px] leading-4 text-ink-muted">
+          <Lock size={12} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
+          <span>Plain unbranded outer wrapping with no item details on the label.</span>
+        </p>
       </div>
     </>
   )

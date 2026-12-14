@@ -192,6 +192,7 @@ test.describe("Phase 3 Step 0 acceptance", () => {
     const selectedCell = page.locator(`label[for="${id}"]`);
     await expect(selectedCell).toBeVisible();
     await expect(selectedCell).toHaveText("34");
+    await expect(selectedCell).toHaveCSS("color", "rgb(255, 255, 255)");
     const colors = await selectedCell.evaluate((element) => {
       const style = getComputedStyle(element);
       return {
@@ -229,7 +230,7 @@ test.describe("Phase 3 Step 0 acceptance", () => {
       reportIntercept = resolve;
     });
 
-    await page.route("**/_next/image*", async (route) => {
+    await page.route("**/static/*-pdpGallery-*.webp", async (route) => {
       reportIntercept?.();
       await imageGate;
       await route.continue();
@@ -253,13 +254,12 @@ test.describe("Phase 3 Step 0 acceptance", () => {
           ),
         );
       const heroSource = await hero.evaluate(
-        (image) =>
-          new URL((image as HTMLImageElement).src).searchParams.get("url"),
+          (image) => (image as HTMLImageElement).src,
       );
-      expect(heroSource).toBeTruthy();
+      expect(heroSource).toMatch(/\/static\/.*pdpGallery-\d+\.webp$/);
       expect(
         preloadedImageSrcSets.some((srcSet) =>
-          srcSet.includes(encodeURIComponent(heroSource!)),
+          srcSet.includes(heroSource),
         ),
       ).toBe(true);
       const placeholder = await hero.evaluate(

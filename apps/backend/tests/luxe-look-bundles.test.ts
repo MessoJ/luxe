@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest"
 import { allocateBundlePrice } from "../src/modules/luxe-looks/price-allocation"
-import { lookInputSchema } from "../src/modules/luxe-looks/validation"
+import {
+  lookInputSchema,
+  lookUpdateSchema,
+} from "../src/modules/luxe-looks/validation"
 
 const lookInput = {
   look_number: "Look 01",
@@ -14,12 +17,24 @@ const lookInput = {
 }
 
 describe("Looks bundle validation and pricing", () => {
-  it("accepts only two or three distinct, positioned pieces for Look 01-03", () => {
+  it("does not apply create defaults to partial updates", () => {
+    expect(
+      lookUpdateSchema.parse({ hero_image_url: "https://example.test/look.webp" }),
+    ).toEqual({ hero_image_url: "https://example.test/look.webp" })
+  })
+
+  it("accepts two or three positioned pieces and allows future look numbers", () => {
     expect(lookInputSchema.safeParse(lookInput).success).toBe(true)
     expect(
       lookInputSchema.safeParse({
         ...lookInput,
         look_number: "Look 04",
+      }).success,
+    ).toBe(true)
+    expect(
+      lookInputSchema.safeParse({
+        ...lookInput,
+        look_number: "Look 4",
       }).success,
     ).toBe(false)
     expect(

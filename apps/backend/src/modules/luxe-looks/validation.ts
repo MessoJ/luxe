@@ -7,12 +7,36 @@ export const lookItemSchema = z.object({
   quantity: z.number().int().min(1).max(1).default(1),
 })
 
+export const lookHotspotSchema = z.object({
+  look_item_id: z.string().min(1),
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+})
+
+export const lookHotspotsSchema = z.object({
+  points: z.array(lookHotspotSchema).max(3),
+}).superRefine((hotspots, context) => {
+  const lookItemIds = hotspots.points.map((point) => point.look_item_id)
+  if (new Set(lookItemIds).size !== lookItemIds.length) {
+    context.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "A look piece can only have one hotspot.",
+      path: ["points"],
+    })
+  }
+})
+
 const lookFieldsSchema = z.object({
-  look_number: z.string().trim().regex(/^Look 0[1-3]$/),
+  look_number: z.string().trim().regex(/^Look \d{2,}$/),
   title: z.string().trim().min(1).max(160),
   handle: z.string().trim().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+  subtitle: z.string().trim().max(240).nullable().optional(),
+  sort_order: z.number().int().min(0).max(10000).default(0),
   description: z.string().trim().max(2000).nullable().optional(),
   hero_image_url: z.string().url().nullable().optional(),
+  cutout_image_url: z.string().url().nullable().optional(),
+  hotspots: lookHotspotsSchema.default({ points: [] }),
+  metadata: z.record(z.string(), z.unknown()).nullable().optional(),
   bundle_price_kes: z.number().int().positive(),
   compare_at_price_kes: z.number().int().positive().nullable().optional(),
   status: z.enum(["draft", "published", "archived"]).default("draft"),
@@ -23,6 +47,14 @@ export const lookInputSchema = lookFieldsSchema
     items: z.array(lookItemSchema).min(2).max(3),
   })
   .superRefine((look, context) => {
+    if (look.hotspots.points.length) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Save the look before placing hotspots on its pieces.",
+        path: ["hotspots"],
+      })
+    }
+
     const positions = look.items.map((item) => item.position)
     if (new Set(positions).size !== positions.length) {
       context.addIssue({
@@ -47,6 +79,9 @@ export const lookUpdateSchema = lookFieldsSchema
   .partial()
   .extend({
     items: z.array(lookItemSchema).min(2).max(3).optional(),
+    sort_order: z.number().int().min(0).max(10000).optional(),
+    status: z.enum(["draft", "published", "archived"]).optional(),
+    hotspots: lookHotspotsSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "At least one look field or piece is required.",

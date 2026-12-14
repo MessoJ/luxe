@@ -10,6 +10,8 @@ import {
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import { Tag } from "lucide-react"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
 
@@ -65,7 +67,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     try {
       await applyPromotions(codes)
     } catch (e) {
-      setErrorMessage(e instanceof Error ? e.message : String(e))
+      setErrorMessage(
+        formatCustomerError(e, "Could not apply that promotion code."),
+      )
     }
 
     if (input) {
@@ -74,37 +78,36 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   }
 
   return (
-    <div className="flex w-full flex-col bg-surface">
-      <div className="txt-medium">
-        <form action={(a) => addPromotionCode(a)} className="w-full mb-5">
-          <Label className="flex gap-x-1 my-2 items-center">
+    <div className="flex w-full flex-col border-t border-line pt-4">
+      <div className="text-[14px] leading-5">
+        <form action={(a) => addPromotionCode(a)} className="w-full">
+          <Label className="flex items-center">
             <button
               onClick={() => setIsOpen(!isOpen)}
               type="button"
-              className="txt-medium text-ink-muted hover:text-ink"
+              className="inline-flex min-h-10 items-center gap-2 text-[13px] font-semibold text-ink-muted underline underline-offset-4 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               data-testid="add-discount-button"
             >
+              <Tag size={14} strokeWidth={1.75} aria-hidden="true" />
               Add Promotion Code(s)
             </button>
-
-            {/* <Tooltip content="You can add multiple promotion codes">
-              <InformationCircleSolid color="var(--fg-muted)" />
-            </Tooltip> */}
           </Label>
 
           {isOpen && (
-            <>
+            <div className="mt-3">
               <div className="flex w-full gap-x-2">
                 <Input
-                  className="size-full"
+                  className="h-11 flex-1 rounded-tile border border-line bg-surface px-4 text-[14px] text-ink"
                   id="promotion-input"
                   name="code"
                   type="text"
+                  placeholder="Enter code"
                   autoFocus={false}
                   data-testid="discount-input"
                 />
                 <SubmitButton
                   variant="secondary"
+                  className="min-h-11 shrink-0"
                   data-testid="discount-apply-button"
                 >
                   Apply
@@ -116,12 +119,12 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                 data-testid="discount-error-message"
               />
               {!cart.customer_id && cart.email && (
-                <div className="mt-3 flex flex-col gap-y-2">
-                  <Text className="txt-small text-ui-fg-subtle">
+                <div className="mt-3 flex flex-col gap-y-2 rounded-tile bg-canvas/70 p-3">
+                  <Text className="text-[13px] leading-[18px] text-ink-muted">
                     Verify your checkout email to use WELCOME10.
                   </Text>
                   <button
-                    className="txt-small text-ink-muted hover:text-ink disabled:opacity-50"
+                    className="self-start text-[13px] font-semibold text-ink underline underline-offset-4 hover:text-ink-muted disabled:opacity-50"
                     type="button"
                     onClick={sendGuestVerification}
                     disabled={isSendingVerification}
@@ -131,13 +134,13 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                       : "Send email verification link"}
                   </button>
                   {verificationMessage && (
-                    <Text className="txt-small text-ui-fg-subtle" role="status">
+                    <Text className="text-[13px] leading-[18px] text-ink-muted" role="status">
                       {verificationMessage}
                     </Text>
                   )}
                 </div>
               )}
-            </>
+            </div>
           )}
         </form>
 

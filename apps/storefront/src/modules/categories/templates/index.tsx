@@ -41,21 +41,19 @@ export default function CategoryTemplate({
 
   return (
     <div
-      className="flex flex-col small:flex-row small:items-start py-6 content-container"
+      className="content-container flex flex-col gap-5 pb-32 pt-6 md:pb-16 md:pt-10"
       data-testid="category-container"
     >
-      <RefinementList
-        sortBy={sort}
-        data-testid="sort-by-container"
-        hideOptionsPicker
-      />
-      <div className="w-full">
-        <div className="flex flex-row mb-8 text-2xl-semi gap-4">
+      <div className="space-y-2 border-b border-line pb-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-ink-muted">
+          Collection
+        </p>
+        <div className="flex flex-wrap items-baseline gap-2">
           {parents &&
             parents.map((parent) => (
-              <span key={parent.id} className="text-ui-fg-subtle">
+              <span key={parent.id} className="text-ink-muted">
                 <LocalizedClientLink
-                  className="mr-4 hover:text-black"
+                  className="mr-2 hover:text-ink"
                   href={`/categories/${parent.handle}`}
                   data-testid="sort-by-link"
                 >
@@ -64,26 +62,36 @@ export default function CategoryTemplate({
                 /
               </span>
             ))}
-          <h1 data-testid="category-page-title">{category.name}</h1>
+          <h1
+            data-testid="category-page-title"
+            className="font-serif text-[32px] font-normal leading-[38px] text-ink md:text-[42px] md:leading-[48px]"
+          >
+            {category.name}
+          </h1>
         </div>
         {category.description && (
-          <div className="mb-8 text-base-regular">
-            <p>{category.description}</p>
-          </div>
+          <p className="max-w-[42rem] text-[15px] leading-[22px] text-ink-muted">
+            {category.description}
+          </p>
         )}
-        {category.category_children && (
-          <div className="mb-8 text-base-large">
-            <ul className="grid grid-cols-1 gap-2">
-              {category.category_children?.map((c) => (
-                <li key={c.id}>
-                  <InteractiveLink href={`/categories/${c.handle}`}>
-                    {c.name}
-                  </InteractiveLink>
-                </li>
-              ))}
-            </ul>
+      </div>
+
+      <RefinementList
+        sortBy={sort}
+        data-testid="sort-by-container"
+        hideOptionsPicker
+      />
+
+      <div className="w-full">
+        {category.category_children?.length ? (
+          <div className="mb-6 flex flex-wrap gap-2">
+            {category.category_children?.map((c) => (
+              <InteractiveLink key={c.id} href={`/categories/${c.handle}`}>
+                {c.name}
+              </InteractiveLink>
+            ))}
           </div>
-        )}
+        ) : null}
         <Suspense
           fallback={
             <SkeletonProductGrid

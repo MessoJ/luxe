@@ -1,8 +1,10 @@
 import { existsSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import {
   expect,
   test,
   type APIRequestContext,
+  type APIResponse,
   type Locator,
   type Page,
 } from "@playwright/test";
@@ -23,6 +25,12 @@ const storefrontUrl = process.env.E2E_STOREFRONT_URL ?? "http://localhost:8000";
 const publishableKey =
   process.env.NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY ??
   process.env.MEDUSA_PUBLISHABLE_KEY;
+
+async function responseBody(response: APIResponse) {
+  const body = await response.text();
+  expect(response.ok(), body).toBeTruthy();
+  return JSON.parse(body) as Record<string, unknown>;
+}
 
 type StoreProduct = {
   id: string;
@@ -177,7 +185,26 @@ async function getCartId(page: Page) {
   return cartId;
 }
 
-async function createConfirmedOrder(request: APIRequestContext) {
+async function getAdminToken(
+  request: APIRequestContext,
+  email: string,
+  password: string,
+) {
+  const response = await request.post(`${backendUrl}/auth/user/emailpass`, {
+    data: { email, password },
+  });
+  const body = await responseBody(response);
+  const token = body.token;
+  if (typeof token !== "string") {
+    throw new Error("The owner fixture login did not return a JWT.");
+  }
+  return token;
+}
+
+async function createConfirmedOrder(
+  request: APIRequestContext,
+  customer?: { id: string; email: string },
+) {
   const regionId = await getRegionId(request);
   const product = await getProduct(request, "cloud-wireless-tshirt-bra", regionId);
   const variant = product.variants.find(
@@ -194,15 +221,7 @@ async function createConfirmedOrder(request: APIRequestContext) {
     throw new Error("Local owner credentials are required for draft-order fixtures.");
   }
 
-  const authResponse = await request.post(`${backendUrl}/auth/user/emailpass`, {
-    data: { email, password },
-  });
-  expect(authResponse.ok()).toBeTruthy();
-  const authBody = await authResponse.json();
-  const token = authBody.token as string | undefined;
-  if (!token) {
-    throw new Error("The owner fixture login did not return a JWT.");
-  }
+  const token = await getAdminToken(request, email, password);
   const adminHeaders = { authorization: `Bearer ${token}` };
 
   const salesChannelsResponse = await request.get(
@@ -236,7 +255,8 @@ async function createConfirmedOrder(request: APIRequestContext) {
     headers: adminHeaders,
     data: {
       sales_channel_id: salesChannel.id,
-      email: "e2e-confirmed@example.com",
+      email: customer?.email ?? "e2e-confirmed@example.com",
+      ...(customer ? { customer_id: customer.id } : {}),
       region_id: regionId,
       currency_code: "kes",
       shipping_methods: [
@@ -267,6 +287,7 @@ async function createConfirmedOrder(request: APIRequestContext) {
         postal_code: "00100",
         phone: "+254700000000",
       },
+      metadata: { discreet_packaging: true },
       items: [
         {
           title: "Synthetic Confirmed Product",
@@ -306,6 +327,77 @@ async function createConfirmedOrder(request: APIRequestContext) {
     throw new Error("The Admin API did not return a confirmed synthetic order ID.");
   }
   return orderId;
+}
+
+async function createE2ECustomer(request: APIRequestContext) {
+  const email = `phase5-tracking-${randomUUID()}@example.test`;
+  const password = `Phase5-${randomUUID()}!`;
+  const registration = await request.post(
+    `${backendUrl}/auth/customer/emailpass/register`,
+    {
+      headers: storeHeaders(),
+      data: { email, password },
+    },
+  );
+  const registrationBody = await responseBody(registration);
+  const registrationToken = registrationBody.token;
+  if (typeof registrationToken !== "string") {
+    throw new Error("Customer registration did not return a registration token.");
+  }
+
+  await responseBody(
+    await request.post(`${backendUrl}/store/customers`, {
+      headers: {
+        ...storeHeaders(),
+        authorization: `Bearer ${registrationToken}`,
+      },
+      data: {
+        email,
+        first_name: "Phase Five",
+        last_name: "Tracking",
+      },
+    }),
+  );
+
+  const login = await request.post(`${backendUrl}/auth/customer/emailpass`, {
+    headers: storeHeaders(),
+    data: { email, password },
+  });
+  const loginBody = await responseBody(login);
+  const token = loginBody.token;
+  if (typeof token !== "string") {
+    throw new Error("Customer login did not return an authentication token.");
+  }
+
+  const customerBody = await responseBody(
+    await request.get(`${backendUrl}/store/customers/me`, {
+      headers: {
+        ...storeHeaders(),
+        authorization: `Bearer ${token}`,
+      },
+    }),
+  );
+  const customer = customerBody.customer as { id?: string } | undefined;
+  if (!customer?.id) {
+    throw new Error("Customer session did not resolve a customer record.");
+  }
+
+  return { id: customer.id, email, token };
+}
+
+async function setCustomerCookie(page: Page, token: string) {
+  const storefront = new URL(storefrontUrl);
+  await page.context().addCookies([
+    {
+      name: "_medusa_jwt",
+      value: token,
+      domain: storefront.hostname,
+      path: "/",
+      httpOnly: true,
+      secure: storefront.protocol === "https:",
+      sameSite: "Lax",
+    },
+  ]);
 }
 
 async function expectImageLoaded(image: Locator) {
@@ -409,13 +501,12 @@ test.describe("Phase 2 mobile and desktop checkout", () => {
       throw new Error("The out-of-stock bra variant has incomplete options.");
     }
     await chooseOption(page, color);
-    await chooseOption(page, band);
 
-    const unavailableCup = page.getByRole("radio", {
-      name: "B, unavailable",
+    const unavailableBand = page.getByRole("radio", {
+      name: `${band}, unavailable`,
       exact: true,
     });
-    await expect(unavailableCup).toBeDisabled();
+    await expect(unavailableBand).toBeDisabled();
     await expect(page.getByTestId("add-product-button")).toBeDisabled();
   });
 
@@ -788,5 +879,106 @@ test.describe("Phase 2 mobile and desktop checkout", () => {
 
     stage = "opening hosted Paystack checkout";
     await expect(page).toHaveURL(authorizationUrl.href);
+  });
+});
+
+test.describe("Phase 5 Admin order detail", () => {
+  test("shows persisted discreet packaging and selected shipping method", async ({
+    page,
+    request,
+  }) => {
+    const email = process.env.LOCAL_OWNER_EMAIL;
+    const password = process.env.LOCAL_OWNER_PASSWORD;
+    if (!email || !password) {
+      throw new Error("Local owner credentials are required for Admin E2E.");
+    }
+
+    const orderId = await createConfirmedOrder(request);
+    await page.goto(`${backendUrl}/app/login`);
+    await page.getByRole("textbox", { name: "Email" }).fill(email);
+    await page.getByPlaceholder("Password").fill(password);
+    await page.getByRole("button", { name: "Continue with Email" }).click();
+    await expect(page).not.toHaveURL(/\/app\/login(?:[/?#]|$)/, {
+      timeout: 30_000,
+    });
+    await expect(
+      page.getByRole("heading", { name: "Welcome to Medusa" }),
+    ).toHaveCount(0);
+
+    await page.goto(`${backendUrl}/app/orders/${orderId}`);
+    const widgetHeading = page.getByRole("heading", {
+      name: "Packing and delivery",
+    });
+    await expect(widgetHeading).toBeVisible({ timeout: 30_000 });
+    const widget = page.getByTestId("order-fulfillment-summary");
+    await expect(widget).toContainText("Discreet packaging:");
+    await expect(widget).toContainText("Yes");
+    await expect(widget).toContainText("Shipping method:");
+    await expect(widget).toContainText("Nairobi Doorstep Rider (Standard)");
+  });
+
+  test("updates shipment milestones in Admin and customer order details", async ({
+    page,
+    request,
+  }) => {
+    const ownerEmail = process.env.LOCAL_OWNER_EMAIL;
+    const ownerPassword = process.env.LOCAL_OWNER_PASSWORD;
+    if (!ownerEmail || !ownerPassword) {
+      throw new Error("Local owner credentials are required for Admin E2E.");
+    }
+
+    const customer = await createE2ECustomer(request);
+    const orderId = await createConfirmedOrder(request, customer);
+
+    await page.goto(`${backendUrl}/app/login`);
+    await page.getByRole("textbox", { name: "Email" }).fill(ownerEmail);
+    await page.getByPlaceholder("Password").fill(ownerPassword);
+    await page.getByRole("button", { name: "Continue with Email" }).click();
+    await expect(page).not.toHaveURL(/\/app\/login(?:[/?#]|$)/, {
+      timeout: 30_000,
+    });
+
+    const orderResponse = await request.get(`${backendUrl}/admin/orders/${orderId}`, {
+      headers: {
+        authorization: `Bearer ${await getAdminToken(
+          request,
+          ownerEmail,
+          ownerPassword,
+        )}`,
+      },
+    });
+    const orderBody = await responseBody(orderResponse);
+    const displayId = (orderBody.order as { display_id?: number }).display_id;
+    if (typeof displayId !== "number") {
+      throw new Error("The Admin API did not return the tracking order number.");
+    }
+
+    await page.goto(`${backendUrl}/app/shipments`);
+    await expect(page.getByRole("heading", { name: "Shipments" })).toBeVisible();
+    await page.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: new RegExp(`Order #${displayId}`) }).click();
+    await page.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: "accepted" }).click();
+    await page.getByRole("button", { name: "Save shipment" }).click();
+    await expect(page.getByText("accepted", { exact: true })).toBeVisible();
+
+    await page.getByRole("combobox").nth(1).click();
+    await page.getByRole("option", { name: "packing" }).click();
+    await page.getByRole("button", { name: "Save shipment" }).click();
+    await expect(
+      page
+        .locator('section[aria-label="Shipment history"] p.font-medium')
+        .filter({ hasText: "packing" })
+        .first(),
+    ).toBeVisible();
+
+    await setCustomerCookie(page, customer.token);
+    await page.goto(`${storefrontUrl}/ke/account/orders/details/${orderId}`);
+    await expect(page.getByTestId("order-tracking")).toContainText("packing", {
+      timeout: 30_000,
+    });
+    await expect(page.getByTestId("order-returns")).toContainText(
+      "Return requests are available within 14 days of confirmed delivery.",
+    );
   });
 });

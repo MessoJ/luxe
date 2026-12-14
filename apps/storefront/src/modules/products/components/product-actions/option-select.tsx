@@ -24,7 +24,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
   disabled,
 }) => {
   const filteredOptions = (option.values ?? []).map((v) => v.value)
-  const isColor = /^(color|colour)$/i.test(title)
+  const isColor = /^(color|colour|shade)$/i.test(title)
   const isSize = /^(size|band|cup)$/i.test(title)
   const colorValues: Record<string, string> = {
     Black: "#111111",
@@ -45,7 +45,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
 
   return (
     <fieldset className="flex flex-col gap-y-3" disabled={disabled}>
-      <legend className="mb-1 text-[15px] font-semibold leading-[22px] text-ink">
+      <legend className="mb-2.5 text-[15px] font-semibold leading-[22px] text-ink">
         {title}
         {current ? (
           <span aria-hidden="true" className="ml-2 font-normal text-ink-muted">
@@ -98,7 +98,7 @@ const OptionSelect: React.FC<OptionSelectProps> = ({
                   "relative flex min-h-12 cursor-pointer items-center justify-center border border-line px-2 text-[15px] leading-[22px] transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ink peer-disabled:cursor-not-allowed",
                   stateClass,
                   {
-                    "w-12 rounded-pill border-2 border-ink p-1":
+                    "w-12 rounded-pill border-2 border-ink ring-2 ring-ink/20 p-1":
                       isColor && isSelected,
                     "w-12 rounded-pill border-line p-1":
                       isColor && !isSelected,

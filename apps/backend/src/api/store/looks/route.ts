@@ -10,10 +10,13 @@ export async function GET(
   res: MedusaResponse,
 ): Promise<void> {
   const service = req.scope.resolve<LuxeLooksModuleService>(LUXE_LOOKS_MODULE)
-  const [looks, items] = await Promise.all([
+  const [unsortedLooks, items] = await Promise.all([
     service.listLooks({ status: "published" }),
     service.listLookItems(),
   ])
+  const looks = unsortedLooks.sort(
+    (left, right) => left.sort_order - right.sort_order,
+  )
   const publishedIds = new Set(looks.map((look) => look.id))
 
   res.json({

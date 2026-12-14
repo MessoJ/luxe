@@ -1,0 +1,26 @@
+{
+  "version": 2,
+  "skills": {
+    "building-storefronts": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "91734f2d0f9e6add65161885e15aefacb2252f0a",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/building-storefronts/SKILL.md",
+      "computedHash": "1d360ecfde1cc2f77fbeb28c62bd5702a074cf5cc429b489e722c6a8ce79e236"
+    },
+    "building-with-medusa": {
+      "source": "medusajs/medusa-agent-skills",
+      "commit": "91734f2d0f9e6add65161885e15aefacb2252f0a",
+      "sourceType": "github",
+      "skillPath": "plugins/medusa-dev/skills/building-with-medusa/SKILL.md",
+      "computedHash": "4c4a92bb0e7b7706861f8c55b133b2f1abfb9bacbc66d73420b3bdbf74448997"
+    },
+    "nodejs-backend-patterns": {
+      "source": "wshobson/agents",
+      "commit": "c96b5f6552dba32e4492307493ee613581430715",
+      "sourceType": "github",
+      "skillPath": "plugins/javascript-typescript/skills/nodejs-backend-patterns/SKILL.md",
+      "computedHash": "e478380e9c9d245d0c4caf6574d00934aca71fc62101e571262cdd26f958f4f1"
+    }
+  }
+}

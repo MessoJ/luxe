@@ -1,8 +1,10 @@
 import { z } from "@medusajs/framework/zod"
 import { MedusaError } from "@medusajs/framework/utils"
 import type { CartLineItemDTO } from "@medusajs/framework/types"
+import { DEFAULT_STOREFRONT_SETTINGS } from "./luxe-storefront-settings"
 
-export const LUXE_FREE_SHIPPING_THRESHOLD_KES = 5000
+export const LUXE_FREE_SHIPPING_THRESHOLD_KES =
+  DEFAULT_STOREFRONT_SETTINGS.free_delivery_threshold.amount
 
 export const LUXE_SHIPPING_ZONES = [
   { code: "KE-NBO-CENTRAL", name: "Nairobi Central" },
@@ -285,20 +287,23 @@ export function resolveLuxeShippingLocation(address: {
 
 export function calculateLuxeShippingPrice(
   method: LuxeShippingOptionData,
-  discountedTaxInclusiveSubtotal: number
+  discountedTaxInclusiveSubtotal: number,
+  freeDeliveryThresholdKes: number,
 ) {
   if (
     !Number.isFinite(discountedTaxInclusiveSubtotal) ||
-    discountedTaxInclusiveSubtotal < 0
+    discountedTaxInclusiveSubtotal < 0 ||
+    !Number.isFinite(freeDeliveryThresholdKes) ||
+    freeDeliveryThresholdKes <= 0
   ) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
-      "Cart item total must be a non-negative number."
+      "The cart subtotal and free-delivery threshold must be valid amounts."
     )
   }
 
   return method.free_shipping_eligible &&
-    discountedTaxInclusiveSubtotal >= LUXE_FREE_SHIPPING_THRESHOLD_KES
+    discountedTaxInclusiveSubtotal >= freeDeliveryThresholdKes
     ? 0
     : method.base_amount_kes
 }

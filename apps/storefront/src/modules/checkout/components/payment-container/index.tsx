@@ -27,30 +27,40 @@ const PaymentContainer: React.FC<PaymentContainerProps> = ({
   const isDevelopment = process.env.NODE_ENV === "development"
   const paymentInfo = getPaymentInfo(paymentProviderId)
 
+  const isSelected = selectedPaymentOptionId === paymentProviderId
+
   return (
     <RadioGroupOption
       key={paymentProviderId}
       value={paymentProviderId}
       disabled={disabled}
       className={clx(
-        "flex flex-col gap-y-2 rounded-tile border border-line px-8 py-4 text-small-regular cursor-pointer mb-2 hover:shadow-card",
+        "flex cursor-pointer flex-col gap-y-2 rounded-tile border px-4 py-3.5 text-small-regular transition-colors sm:px-5 sm:py-4",
         {
-          "border-line-strong":
-            selectedPaymentOptionId === paymentProviderId,
+          "border-line-strong bg-canvas/70": isSelected,
+          "border-line bg-surface hover:border-line-strong/50 hover:bg-canvas/40":
+            !isSelected,
         }
       )}
     >
-      <div className="flex items-center justify-between ">
-        <div className="flex items-center gap-x-4">
-          <Radio checked={selectedPaymentOptionId === paymentProviderId} />
-          <Text className="text-base-regular">
-            {paymentInfo?.title || paymentProviderId}
-          </Text>
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <Radio checked={isSelected} />
+          <div className="flex min-w-0 flex-col">
+            <Text className="text-[15px] font-semibold leading-[22px] text-ink">
+              {paymentInfo?.title || paymentProviderId}
+            </Text>
+            {paymentInfo?.subtitle && (
+              <span className="text-[12px] leading-4 text-ink-muted">
+                {paymentInfo.subtitle}
+              </span>
+            )}
+          </div>
           {isManual(paymentProviderId) && isDevelopment && (
             <PaymentTest className="hidden small:block" />
           )}
         </div>
-        <span className="justify-self-end text-ui-fg-base">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-tile bg-surface-muted text-ink">
           {paymentInfo?.icon}
         </span>
       </div>

@@ -57,45 +57,61 @@ const EditAddress: React.FC<EditAddressProps> = ({
     <>
       <div
         className={clx(
-          "border rounded-rounded p-5 min-h-[220px] h-full w-full flex flex-col justify-between transition-colors",
-          {
-            "border-gray-900": isActive,
-          }
+          "flex min-h-[210px] h-full w-full flex-col justify-between rounded-card border bg-canvas p-5 transition-colors",
+          isActive ? "border-ink" : "border-line"
         )}
         data-testid="address-container"
       >
         <div className="flex flex-col">
-          <Heading
-            className="text-left text-base-semi"
-            data-testid="address-name"
-          >
-            {address.first_name} {address.last_name}
-          </Heading>
+          <div className="flex items-start justify-between gap-2">
+            <Heading
+              className="text-left font-serif text-[20px] font-normal leading-6 text-ink"
+              data-testid="address-name"
+            >
+              {address.first_name} {address.last_name}
+            </Heading>
+            <div className="flex flex-wrap justify-end gap-1">
+              {address.is_default_shipping ? (
+                <span className="rounded-pill border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink">
+                  Default delivery
+                </span>
+              ) : null}
+              {address.is_default_billing ? (
+                <span className="rounded-pill border border-line bg-surface px-2.5 py-0.5 text-[11px] font-medium text-ink-muted">
+                  Billing
+                </span>
+              ) : null}
+            </div>
+          </div>
           {address.company && (
             <Text
-              className="txt-compact-small text-ui-fg-base"
+              className="mt-1 text-[13px] text-ink-muted"
               data-testid="address-company"
             >
               {address.company}
             </Text>
           )}
-          <Text className="flex flex-col text-left text-base-regular mt-2">
-            <span data-testid="address-address">
+          <Text className="mt-2.5 flex flex-col gap-0.5 text-left text-[13px] leading-[19px] text-ink-muted">
+            <span className="text-ink" data-testid="address-address">
               {address.address_1}
               {address.address_2 && <span>, {address.address_2}</span>}
             </span>
             <span data-testid="address-postal-city">
-              {address.postal_code}, {address.city}
+              {[address.postal_code, address.city].filter(Boolean).join(", ")}
             </span>
             <span data-testid="address-province-country">
               {address.province && `${address.province}, `}
               {address.country_code?.toUpperCase()}
             </span>
+            {address.phone ? (
+              <span className="pt-1 tabular-nums text-ink">{address.phone}</span>
+            ) : null}
           </Text>
         </div>
-        <div className="flex items-center gap-x-4">
+        <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
           <button
-            className="text-small-regular text-ui-fg-base flex items-center gap-x-2"
+            type="button"
+            className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-elevated"
             onClick={open}
             data-testid="address-edit-button"
           >
@@ -103,7 +119,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
             Edit
           </button>
           <button
-            className="text-small-regular text-ui-fg-base flex items-center gap-x-2"
+            type="button"
+            className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-red-200 hover:bg-red-50 hover:text-danger"
             onClick={removeAddress}
             data-testid="address-delete-button"
           >
@@ -114,14 +131,12 @@ const EditAddress: React.FC<EditAddressProps> = ({
       </div>
 
       <Modal isOpen={state} close={close} data-testid="edit-address-modal">
-        <Modal.Title>
-          <Heading className="mb-2">Edit address</Heading>
-        </Modal.Title>
-        <form action={formAction}>
+        <Modal.Title>Edit address</Modal.Title>
+        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
           <input type="hidden" name="addressId" value={address.id} />
           <Modal.Body>
-            <div className="grid grid-cols-1 gap-y-2">
-              <div className="grid grid-cols-2 gap-x-2">
+            <div className="grid grid-cols-1 gap-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
                   label="First name"
                   name="first_name"
@@ -140,7 +155,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 />
               </div>
               <Input
-                label="Company"
+                label="Company / Building (optional)"
                 name="company"
                 autoComplete="organization"
                 defaultValue={address.company || undefined}
@@ -155,13 +170,13 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 data-testid="address-1-input"
               />
               <Input
-                label="Apartment, suite, etc."
+                label="Apartment, estate, or Pick-Up Mtaani spot"
                 name="address_2"
                 autoComplete="address-line2"
                 defaultValue={address.address_2 || undefined}
                 data-testid="address-2-input"
               />
-              <div className="grid grid-cols-[144px_1fr] gap-x-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[144px_1fr]">
                 <Input
                   label="Postal code"
                   name="postal_code"
@@ -171,7 +186,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   data-testid="postal-code-input"
                 />
                 <Input
-                  label="City"
+                  label="City / Town"
                   name="city"
                   required
                   autoComplete="locality"
@@ -180,7 +195,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 />
               </div>
               <Input
-                label="Province / State"
+                label="County / Province"
                 name="province"
                 autoComplete="address-level1"
                 defaultValue={address.province || undefined}
@@ -197,30 +212,33 @@ const EditAddress: React.FC<EditAddressProps> = ({
               <Input
                 label="Phone"
                 name="phone"
-                autoComplete="phone"
+                autoComplete="tel"
                 defaultValue={address.phone || undefined}
                 data-testid="phone-input"
               />
             </div>
             {formState.error && (
-              <div className="text-rose-500 text-small-regular py-2">
+              <div className="mt-3 rounded-tile border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-danger">
                 {formState.error}
               </div>
             )}
           </Modal.Body>
           <Modal.Footer>
-            <div className="flex gap-3 mt-6">
-              <Button
-                type="reset"
-                variant="secondary"
-                onClick={close}
-                className="h-10"
-                data-testid="cancel-button"
-              >
-                Cancel
-              </Button>
-              <SubmitButton data-testid="save-button">Save</SubmitButton>
-            </div>
+            <Button
+              type="reset"
+              variant="secondary"
+              onClick={close}
+              className="h-10 rounded-pill border border-line bg-canvas px-4 text-ink hover:bg-elevated"
+              data-testid="cancel-button"
+            >
+              Cancel
+            </Button>
+            <SubmitButton
+              className="h-10 rounded-pill px-5"
+              data-testid="save-button"
+            >
+              Save changes
+            </SubmitButton>
           </Modal.Footer>
         </form>
       </Modal>

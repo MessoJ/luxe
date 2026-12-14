@@ -4,14 +4,22 @@ import {
   isAdyen,
   isManual,
   isStripeLike,
+  LUXE_DARAJA_PROVIDER_ID,
   LUXE_PAYSTACK_PROVIDER_ID,
 } from "@lib/constants"
-import { placeOrder } from "@lib/data/cart"
+import {
+  getMpesaPaymentStatus,
+  placeOrder,
+  resendMpesaPrompt,
+} from "@lib/data/cart"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
-import { Button } from "@modules/common/components/ui"
+import { Button, Text } from "@modules/common/components/ui"
+import Spinner from "@modules/common/icons/spinner"
 import { useElements, useStripe } from "@stripe/react-stripe-js"
-import { useParams } from "next/navigation"
-import React, { useState } from "react"
+import { useParams, useRouter } from "next/navigation"
+import React, { useCallback, useEffect, useState } from "react"
 import ErrorMessage from "../error-message"
 import { getPaymentErrorMessage } from "@lib/util/payment-error"
 import AdyenPaymentButton from "./adyen-payment-button"
@@ -32,7 +40,12 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !cart.email ||
     (cart.shipping_methods?.length ?? 0) < 1
 
-  const paymentSession = cart.payment_collection?.payment_sessions?.[0]
+  const paymentSession =
+    cart.payment_collection?.payment_sessions?.find((session) =>
+      ["pending", "pending_authorization", "authorized", "captured"].includes(
+        String(session.status)
+      )
+    ) ?? cart.payment_collection?.payment_sessions?.[0]
 
   switch (true) {
     case isStripeLike(paymentSession?.provider_id):
@@ -55,6 +68,15 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
       return (
         <PaystackPaymentButton
           notReady={notReady}
+          paymentSession={paymentSession}
+          data-testid={dataTestId}
+        />
+      )
+    case paymentSession?.provider_id === LUXE_DARAJA_PROVIDER_ID:
+      return (
+        <MpesaPaymentButton
+          notReady={notReady}
+          cart={cart}
           paymentSession={paymentSession}
           data-testid={dataTestId}
         />
@@ -127,6 +149,260 @@ const PaystackPaymentButton = ({
         data-testid="paystack-payment-error-message"
       />
     </>
+  )
+}
+
+const MPESA_POLL_INTERVAL_MS = 5000
+const MPESA_MAX_POLL_ATTEMPTS = 36
+
+function formatMaskedMpesaPhone(rawPhone: unknown): string {
+  if (typeof rawPhone !== "string") {
+    return "your M-Pesa phone"
+  }
+  const digits = rawPhone.replace(/\D/g, "")
+  const local = digits.startsWith("254")
+    ? `0${digits.slice(3)}`
+    : digits
+  if (/^0[17]\d{8}$/.test(local)) {
+    return `${local.slice(0, 2)}•• ••• ${local.slice(-3)}`
+  }
+  return "your M-Pesa phone"
+}
+
+const MpesaPaymentButton = ({
+  cart,
+  paymentSession,
+  notReady,
+  "data-testid": dataTestId,
+}: {
+  cart: HttpTypes.StoreCart
+  paymentSession: NonNullable<
+    NonNullable<
+      NonNullable<HttpTypes.StoreCart["payment_collection"]>["payment_sessions"]
+    >[number]
+  >
+  notReady: boolean
+  "data-testid"?: string
+}) => {
+  const router = useRouter()
+  const [pollPhase, setPollPhase] = useState<
+    "polling" | "captured" | "failed" | "timeout"
+  >("polling")
+  const [pollCycle, setPollCycle] = useState(0)
+  const [checkingNow, setCheckingNow] = useState(false)
+  const [resending, setResending] = useState(false)
+  const [placingOrder, setPlacingOrder] = useState(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+
+  const maskedPhone = formatMaskedMpesaPhone(paymentSession.data?.phone_number)
+  const formattedTotal = convertToLocale({
+    amount: cart.total ?? 0,
+    currency_code: cart.currency_code ?? "kes",
+  })
+
+  const completePaidOrder = useCallback(async () => {
+    setPlacingOrder(true)
+    setErrorMessage(null)
+    try {
+      await placeOrder()
+    } catch (err) {
+      setErrorMessage(
+        formatCustomerError(
+          err,
+          "We received your payment but could not place the order. Please contact us."
+        )
+      )
+      setPlacingOrder(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (notReady || pollPhase !== "polling") {
+      return
+    }
+
+    let active = true
+    let attempts = 0
+    let inFlight = false
+
+    const pollOnce = async () => {
+      if (!active || inFlight) {
+        return
+      }
+      inFlight = true
+      attempts += 1
+
+      try {
+        const result = await getMpesaPaymentStatus(cart.id)
+        if (!active) {
+          return
+        }
+
+        if (result.status === "captured") {
+          setPollPhase("captured")
+          void completePaidOrder()
+          return
+        }
+
+        if (result.status === "failed") {
+          setPollPhase("failed")
+          return
+        }
+
+        if (attempts >= MPESA_MAX_POLL_ATTEMPTS) {
+          setPollPhase("timeout")
+        }
+      } finally {
+        inFlight = false
+      }
+    }
+
+    const timer = setInterval(() => {
+      void pollOnce()
+    }, MPESA_POLL_INTERVAL_MS)
+
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [cart.id, completePaidOrder, notReady, pollCycle, pollPhase])
+
+  const handleCheckNow = async () => {
+    setCheckingNow(true)
+    setErrorMessage(null)
+    try {
+      const result = await getMpesaPaymentStatus(cart.id)
+      if (result.status === "captured") {
+        setPollPhase("captured")
+        await completePaidOrder()
+        return
+      }
+      if (result.status === "failed") {
+        setPollPhase("failed")
+        return
+      }
+      setErrorMessage(
+        "We haven't received confirmation yet. Approve the prompt on your phone, then check again."
+      )
+    } finally {
+      setCheckingNow(false)
+    }
+  }
+
+  const handleCheckAgain = () => {
+    setErrorMessage(null)
+    setPollPhase("polling")
+    setPollCycle((cycle) => cycle + 1)
+  }
+
+  const handleResendPrompt = async () => {
+    setResending(true)
+    setErrorMessage(null)
+    try {
+      const result = await resendMpesaPrompt(cart.id)
+      if (!result.ok) {
+        setErrorMessage(
+          formatCustomerError(
+            result.error,
+            "Could not send a new M-Pesa prompt. Please try again."
+          )
+        )
+        return
+      }
+      router.refresh()
+      setPollPhase("polling")
+      setPollCycle((cycle) => cycle + 1)
+    } catch (err) {
+      setErrorMessage(
+        formatCustomerError(
+          err,
+          "Could not send a new M-Pesa prompt. Please try again."
+        )
+      )
+    } finally {
+      setResending(false)
+    }
+  }
+
+  const busy = checkingNow || resending || placingOrder
+
+  return (
+    <div className="flex flex-col gap-y-4">
+      <div className="rounded-tile border border-line bg-surface-muted/40 p-4">
+        <Text className="txt-medium text-ui-fg-base">
+          We sent an M-Pesa prompt to {maskedPhone}. Enter your M-Pesa PIN on
+          your phone to pay {formattedTotal}.
+        </Text>
+
+        {pollPhase === "polling" && (
+          <div className="mt-3 flex items-center gap-x-2 text-small-regular text-ui-fg-subtle">
+            <Spinner size="16" aria-hidden="true" />
+            <span>Waiting for M-Pesa confirmation…</span>
+          </div>
+        )}
+
+        {pollPhase === "captured" && (
+          <div className="mt-3 flex items-center gap-x-2 text-small-regular text-ui-fg-base">
+            <Spinner size="16" aria-hidden="true" />
+            <span>M-Pesa confirmed. Completing your order…</span>
+          </div>
+        )}
+
+        {pollPhase === "failed" && (
+          <Text className="mt-3 text-small-regular text-rose-500">
+            The M-Pesa payment was not completed.
+          </Text>
+        )}
+
+        {pollPhase === "timeout" && (
+          <Text className="mt-3 text-small-regular text-ui-fg-subtle">
+            We haven&apos;t received confirmation yet.
+          </Text>
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          disabled={notReady || busy}
+          onClick={handleCheckNow}
+          size="large"
+          isLoading={checkingNow || placingOrder}
+          data-testid={dataTestId}
+        >
+          I&apos;ve paid — check now
+        </Button>
+
+        {pollPhase === "timeout" && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={notReady || busy}
+            onClick={handleCheckAgain}
+            size="large"
+          >
+            Check again
+          </Button>
+        )}
+
+        {(pollPhase === "failed" || pollPhase === "timeout") && (
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={notReady || busy}
+            isLoading={resending}
+            onClick={handleResendPrompt}
+            size="large"
+          >
+            Send a new prompt
+          </Button>
+        )}
+      </div>
+
+      <ErrorMessage
+        error={errorMessage}
+        data-testid="mpesa-payment-error-message"
+      />
+    </div>
   )
 }
 

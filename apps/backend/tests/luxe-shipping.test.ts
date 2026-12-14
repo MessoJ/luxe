@@ -26,7 +26,11 @@ const optionsFor = (city: string) => {
   )
 }
 
-const priceFor = (code: string, subtotal: number) => {
+const priceFor = (
+  code: string,
+  subtotal: number,
+  threshold = LUXE_FREE_SHIPPING_THRESHOLD_KES
+) => {
   const method = LUXE_SHIPPING_METHODS.find(
     (candidate) => candidate.code === code
   )
@@ -35,7 +39,8 @@ const priceFor = (code: string, subtotal: number) => {
   }
   return calculateLuxeShippingPrice(
     getLuxeShippingOptionData(method),
-    subtotal
+    subtotal,
+    threshold,
   )
 }
 
@@ -71,6 +76,12 @@ describe("Luxe Kenya shipping configuration", () => {
         priceFor(method.code, 5200)
       )
     ).toEqual([0, 550, 0])
+  })
+
+  it("uses the current settings threshold for eligible methods", () => {
+    expect(priceFor("nairobi-doorstep-standard", 4_500, 4_000)).toBe(0)
+    expect(priceFor("nairobi-doorstep-standard", 3_900, 4_000)).toBe(300)
+    expect(priceFor("nairobi-express-rider", 4_500, 4_000)).toBe(550)
   })
 
   it("offers only Greater Nairobi rates for Thika", () => {

@@ -291,5 +291,5 @@ For each screen the agent captures Playwright screenshots at 390x844 and 1440x90
 | Editorial serif for display type | Apple New York reference; use platform `ui-serif` stack without bundling Apple font files |
 | Discount badge style | solid accent with white text (locked in 4.4 unless owner objects) |
 | Lookbook theme | light canvas (dark variant optional) |
-| Brand name and logo | TBD |
+| Admin brand name and logo | “Luxe & Lace” text wordmark; final graphic logo TBD |
 | Desktop layouts, hotspots, bra picker, cart and checkout, consent banner | agent proposes, owner approves (no references) |

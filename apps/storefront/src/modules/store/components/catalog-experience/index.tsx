@@ -1,8 +1,6 @@
 "use client"
 
 import type { HttpTypes } from "@medusajs/types"
-import type { Hit, SearchClient } from "instantsearch.js"
-import Image from "next/image"
 import {
   parseAsArrayOf,
   parseAsInteger,
@@ -10,17 +8,14 @@ import {
   useQueryState,
   useQueryStates,
 } from "nuqs"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
-  Configure,
-  InstantSearch,
-  useHits,
-  useInstantSearch,
-  useRange,
-  useRefinementList,
-  useStats,
-  useSortBy,
-} from "react-instantsearch"
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import {
   Heart,
   LayoutGrid,
@@ -42,15 +37,16 @@ import { getReviewSummaries, type ReviewSummary } from "@lib/data/reviews"
 import {
   indexedCurrency,
   priceAttribute,
-  PRODUCT_INDEX_NAME,
-  searchClient,
+  searchProducts,
+  type ProductSearchFacet,
+  type ProductSearchHit,
+  type ProductSearchRequest,
+  type ProductSearchResult,
 } from "@lib/search-client"
-import { getStoreImageUrl } from "@lib/util/get-store-image-url"
-import { BLUR_PLACEHOLDER } from "@lib/util/image-blur"
 import { useOnline } from "@lib/hooks/use-online"
 import { convertToLocale } from "@lib/util/money"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import CatalogGrid from "@modules/store/components/catalog-grid"
+import StoreMediaImage from "@modules/common/components/store-media-image"
 
 const GUEST_WISHLIST_KEY = "luxe.wishlist.v1"
 
@@ -69,7 +65,8 @@ function parseGuestWishlist(value: unknown): string[] {
   return productIds
 }
 
-type CatalogHit = Hit<{
+type CatalogHit = {
+  objectID: string
   title?: string | null
   handle?: string | null
   thumbnail?: string | null
@@ -77,24 +74,16 @@ type CatalogHit = Hit<{
   size_values?: string[]
   color_values?: string[]
   [key: string]: unknown
-}>
+}
 
 type CatalogProduct = HttpTypes.StoreProduct
+type SearchStatus = "loading" | "idle" | "error"
 
 const catalogSortOptions = [
-  { value: PRODUCT_INDEX_NAME, label: "Featured" },
-  {
-    value: `${PRODUCT_INDEX_NAME}/sort/created_at:desc`,
-    label: "Latest",
-  },
-  {
-    value: `${PRODUCT_INDEX_NAME}/sort/${priceAttribute("min_price", "KES")}:asc`,
-    label: "Price: low to high",
-  },
-  {
-    value: `${PRODUCT_INDEX_NAME}/sort/${priceAttribute("min_price", "KES")}:desc`,
-    label: "Price: high to low",
-  },
+  { value: "featured", label: "Featured" },
+  { value: "latest", label: "Latest" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
 ]
 
 type CatalogUrlState = {
@@ -108,10 +97,10 @@ type CatalogUrlState = {
 }
 
 const sortUrlValues = {
-  featured: PRODUCT_INDEX_NAME,
-  latest: `${PRODUCT_INDEX_NAME}/sort/created_at:desc`,
-  price_asc: `${PRODUCT_INDEX_NAME}/sort/${priceAttribute("min_price", "KES")}:asc`,
-  price_desc: `${PRODUCT_INDEX_NAME}/sort/${priceAttribute("min_price", "KES")}:desc`,
+  featured: "featured",
+  latest: "latest",
+  price_asc: "price_asc",
+  price_desc: "price_desc",
 } as const
 
 function useCatalogUrlState() {
@@ -129,50 +118,173 @@ function useCatalogUrlState() {
   )
 }
 
+function toCatalogHit(hit: ProductSearchHit): CatalogHit {
+  return { ...hit.document, objectID: hit.id }
+}
+
+function getValueFacetItems(
+  result: ProductSearchResult | null,
+  field: string,
+): { label: string; value: string; count: number }[] {
+  const facet = result?.facets?.[field]
+  if (!facet || facet.type !== "value") {
+    return []
+  }
+  return facet.values
+    .map(({ value, count }) => ({ label: value, value, count }))
+    .sort((left, right) => left.label.localeCompare(right.label))
+}
+
+function useCatalogSearch({
+  currencyCode,
+  query,
+  urlState,
+}: {
+  currencyCode: string
+  query: string
+  urlState: CatalogUrlState
+}) {
+  const [searchState, setSearchState] = useState<{
+    requestKey: string
+    retryVersion: number
+    result: ProductSearchResult | null
+    status: SearchStatus
+    error: Error | null
+  }>({
+    requestKey: "",
+    retryVersion: -1,
+    result: null,
+    status: "loading",
+    error: null,
+  })
+  const [retryVersion, setRetryVersion] = useState(0)
+  const minPriceField = priceAttribute("min_price", currencyCode)
+  const conditions: Record<string, unknown>[] = [
+    ...urlState.size.map((value) => ({
+      size_values: { $contains: value },
+    })),
+    ...urlState.color.map((value) => ({
+      color_values: { $contains: value },
+    })),
+    ...urlState.category.map((value) => ({
+      category: { $contains: value },
+    })),
+  ]
+  const priceFilter: Record<string, number> = {}
+  if (urlState.min !== null) {
+    priceFilter.$gte = urlState.min
+  }
+  if (urlState.max !== null) {
+    priceFilter.$lte = urlState.max
+  }
+  if (Object.keys(priceFilter).length) {
+    conditions.push({ [minPriceField]: priceFilter })
+  }
+  const filters = conditions.length ? { $and: conditions } : {}
+  const order =
+    urlState.sort === "latest"
+      ? { created_at: "DESC" as const }
+      : urlState.sort === "price_asc"
+        ? { [minPriceField]: "ASC" as const }
+        : urlState.sort === "price_desc"
+          ? { [minPriceField]: "DESC" as const }
+          : undefined
+  const requestKey = JSON.stringify({
+    query,
+    take: 100,
+    filters,
+    order,
+    facets: [
+      { field: "size_values", type: "value", limit: 100, sort: "alpha" },
+      { field: "color_values", type: "value", limit: 100, sort: "alpha" },
+      { field: "category", type: "value", limit: 100, sort: "alpha" },
+      { field: minPriceField, type: "stats" },
+    ],
+    disjunctiveFacets: true,
+  })
+  const currentSearch =
+    searchState.requestKey === requestKey &&
+    searchState.retryVersion === retryVersion
+      ? searchState
+      : {
+          result: null,
+          status: "loading" as const,
+          error: null,
+        }
+
+  useEffect(() => {
+    let active = true
+    const request: ProductSearchRequest = JSON.parse(requestKey)
+    void searchProducts(request)
+      .then((nextResult) => {
+        if (active) {
+          setSearchState({
+            requestKey,
+            retryVersion,
+            result: nextResult,
+            status: "idle",
+            error: null,
+          })
+        }
+      })
+      .catch((caught: unknown) => {
+        if (active) {
+          setSearchState({
+            requestKey,
+            retryVersion,
+            result: null,
+            status: "error",
+            error:
+              caught instanceof Error
+                ? caught
+                : new Error("Catalog search is unavailable."),
+          })
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [requestKey, retryVersion])
+
+  const result = currentSearch.result
+  const priceFacet = result?.facets?.[minPriceField]
+  return {
+    error: currentSearch.error,
+    items: result?.hits.map(toCatalogHit) ?? [],
+    nbHits: result?.metadata.count ?? result?.hits.length ?? 0,
+    priceRange: priceFacet?.type === "stats" ? priceFacet : undefined,
+    refresh: () => setRetryVersion((version) => version + 1),
+    result,
+    status: currentSearch.status,
+  }
+}
+
 function FacetPill({
-  attribute,
+  items,
   label,
   urlKey,
   urlState,
   setUrlState,
 }: {
-  attribute: string
+  items: { label: string; value: string; count: number }[]
   label: string
   urlKey: "size" | "color" | "category"
   urlState: CatalogUrlState
   setUrlState: (state: Partial<CatalogUrlState>) => void
 }) {
-  const { items, refine, canRefine } = useRefinementList({
-    attribute,
-    limit: 100,
-    sortBy: ["name:asc"],
-    operator: "and",
-  })
   const selected = urlState[urlKey]
-  useEffect(() => {
-    if (!items.length) {
-      return
+  const availableItems = new Map(items.map((item) => [item.value, item]))
+  for (const value of selected) {
+    if (!availableItems.has(value)) {
+      availableItems.set(value, { label: value, value, count: 0 })
     }
-    const active = items.filter((item) => item.isRefined)
-    if (
-      active.length === selected.length &&
-      selected.every((value) => active.some((item) => item.label === value))
-    ) {
-      return
-    }
-    for (const item of items) {
-      const shouldBeSelected = selected.includes(item.label)
-      if (item.isRefined !== shouldBeSelected) {
-        refine(item.value)
-      }
-    }
-  }, [items, refine, selected])
-
-  if (!canRefine || !items.length) {
+  }
+  const options = Array.from(availableItems.values())
+  if (!options.length) {
     return null
   }
-
-  const selectedCount = items.filter((item) => item.isRefined).length
+  const selectedCount = selected.length
 
   return (
     <Popover className="shrink-0">
@@ -194,13 +306,14 @@ function FacetPill({
         portal
       >
         <ul className="space-y-1">
-          {items.map((item) => (
+          {options.map((item) => {
+            const isSelected = selected.includes(item.value)
+            return (
             <li key={item.value}>
               <button
-                aria-pressed={item.isRefined}
-                className={`flex min-h-11 w-full items-center justify-between gap-4 rounded-tile px-3 text-left text-[13px] leading-[18px] focus-visible:outline-2 focus-visible:outline-ink ${item.isRefined ? "bg-surface-muted text-ink" : "text-ink-muted hover:bg-surface-muted"}`}
+                aria-pressed={isSelected}
+                className={`flex min-h-11 w-full items-center justify-between gap-4 rounded-tile px-3 text-left text-[13px] leading-[18px] focus-visible:outline-2 focus-visible:outline-ink ${isSelected ? "bg-surface-muted text-ink" : "text-ink-muted hover:bg-surface-muted"}`}
                 onClick={() => {
-                  refine(item.value)
                   const next = new Set(selected)
                   if (next.has(item.label)) {
                     next.delete(item.label)
@@ -215,7 +328,8 @@ function FacetPill({
                 <span className="shrink-0 text-ink-muted">{item.count}</span>
               </button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       </PopoverPanel>
     </Popover>
@@ -229,21 +343,9 @@ function SortPill({
   urlState: CatalogUrlState
   setUrlState: (state: Partial<CatalogUrlState>) => void
 }) {
-  const { currentRefinement, refine } = useSortBy({
-    items: catalogSortOptions,
-  })
   const items = catalogSortOptions
-
-  useEffect(() => {
-    const urlSort = items.find(
-      (item) =>
-        item.value ===
-        sortUrlValues[urlState.sort as keyof typeof sortUrlValues],
-    )
-    if (urlSort && currentRefinement !== urlSort.value) {
-      refine(urlSort.value)
-    }
-  }, [currentRefinement, items, refine, urlState.sort])
+  const currentRefinement =
+    sortUrlValues[urlState.sort as keyof typeof sortUrlValues] ?? "featured"
 
   return (
     <Popover className="shrink-0">
@@ -265,13 +367,7 @@ function SortPill({
             className="flex min-h-11 w-full items-center rounded-tile px-3 text-left text-[13px] leading-[18px] text-ink hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-ink"
             key={item.value}
             onClick={() => {
-              refine(item.value)
-              const sort = Object.entries(sortUrlValues).find(
-                ([, value]) => value === item.value,
-              )?.[0]
-              if (sort) {
-                setUrlState({ sort })
-              }
+              setUrlState({ sort: item.value })
             }}
             type="button"
           >
@@ -285,21 +381,19 @@ function SortPill({
 
 function PricePill({
   currencyCode,
+  priceRange,
   urlState,
   setUrlState,
 }: {
   currencyCode: string
+  priceRange?: Extract<ProductSearchFacet, { type: "stats" }>
   urlState: CatalogUrlState
   setUrlState: (state: Partial<CatalogUrlState>) => void
 }) {
-  const attribute = priceAttribute("min_price", currencyCode)
-  const { start, range, refine } = useRange({ attribute })
-  const min = Math.floor(range.min ?? 0)
-  const max = Math.ceil(range.max ?? 0)
-  const currentMin =
-    urlState.min ?? (Number.isFinite(start[0]) ? Number(start[0]) : min)
-  const currentMax =
-    urlState.max ?? (Number.isFinite(start[1]) ? Number(start[1]) : max)
+  const min = Math.floor(priceRange?.min ?? 0)
+  const max = Math.ceil(priceRange?.max ?? 0)
+  const currentMin = urlState.min ?? min
+  const currentMax = urlState.max ?? max
   const [values, setValues] = useState({
     min: String(currentMin),
     max: String(currentMax),
@@ -310,12 +404,6 @@ function PricePill({
     }, 0)
     return () => window.clearTimeout(timeout)
   }, [currentMin, currentMax])
-  useEffect(() => {
-    if (urlState.min !== null || urlState.max !== null) {
-      refine([currentMin, currentMax])
-    }
-  }, [currentMax, currentMin, refine, urlState.max, urlState.min])
-
   const apply = () => {
     const lower = Number(values.min)
     const upper = Number(values.max)
@@ -328,7 +416,6 @@ function PricePill({
     ) {
       return
     }
-    refine([lower, upper])
     setUrlState({
       min: lower === min ? null : lower,
       max: upper === max ? null : upper,
@@ -520,18 +607,17 @@ function ProductTile({
           aria-label={`View ${product.title}`}
           className="absolute inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           href={`/products/${product.handle}`}
+          prefetch={false}
         >
           {product.thumbnail ? (
-            <Image
+            <StoreMediaImage
+              metadata={product.metadata}
+              originalUrl={product.thumbnail}
+              use="productTile"
               alt={product.title ?? ""}
-              blurDataURL={BLUR_PLACEHOLDER}
-              className="object-cover transition-transform duration-200 group-hover:scale-[1.02]"
-              fill
-              fetchPriority={eager ? "high" : undefined}
-              preload={eager}
-              placeholder="blur"
-              sizes="(max-width: 767px) 48vw, 30vw"
-              src={getStoreImageUrl(product.thumbnail)}
+              className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+              priority={eager}
+              loading={eager ? undefined : "lazy"}
             />
           ) : (
             <span className="flex size-full items-center justify-center px-4 text-center text-[13px] leading-[18px] text-ink-muted">
@@ -566,6 +652,7 @@ function ProductTile({
         <LocalizedClientLink
           className="block rounded-tile focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           href={`/products/${product.handle}`}
+          prefetch={false}
         >
           <h2 className="line-clamp-2 text-[15px] leading-[22px] text-ink">
             {product.title}
@@ -616,20 +703,26 @@ function CatalogResults({
   currencyCode,
   isLoggedIn,
   initialWishlist,
-  initialProducts,
+  initialResults,
   searchQuery,
 }: {
   countryCode: string
   currencyCode: string
   isLoggedIn: boolean
   initialWishlist: WishlistItem[]
-  initialProducts: HttpTypes.StoreProduct[]
+  initialResults: ReactNode
   searchQuery: string
 }) {
-  const { items } = useHits<CatalogHit>()
-  const { status, error, refresh } = useInstantSearch()
-  const { nbHits } = useStats()
   const [urlState, setUrlState] = useCatalogUrlState()
+  const {
+    error,
+    items,
+    nbHits,
+    priceRange,
+    refresh,
+    result,
+    status,
+  } = useCatalogSearch({ currencyCode, query: searchQuery, urlState })
   const [products, setProducts] = useState<CatalogProduct[]>([])
   const [reviews, setReviews] = useState<ReviewSummary[]>([])
   const [wishlistItems, setWishlistItems] = useState(initialWishlist)
@@ -807,14 +900,14 @@ function CatalogResults({
         />
         <SortPill setUrlState={setSortUrlState} urlState={urlState} />
         <FacetPill
-          attribute="size_values"
+          items={getValueFacetItems(result, "size_values")}
           label="Size"
           setUrlState={setSortUrlState}
           urlKey="size"
           urlState={urlState}
         />
         <FacetPill
-          attribute="color_values"
+          items={getValueFacetItems(result, "color_values")}
           label="Color"
           setUrlState={setSortUrlState}
           urlKey="color"
@@ -822,11 +915,12 @@ function CatalogResults({
         />
         <PricePill
           currencyCode={currencyCode}
+          priceRange={priceRange}
           setUrlState={setSortUrlState}
           urlState={urlState}
         />
         <FacetPill
-          attribute="category"
+          items={getValueFacetItems(result, "category")}
           label="Category"
           setUrlState={setSortUrlState}
           urlKey="category"
@@ -876,15 +970,9 @@ function CatalogResults({
       urlState.min === null &&
       urlState.max === null &&
       urlState.sort === "featured" &&
-      (status === "loading" || status === "stalled") ? (
-        <CatalogGrid
-          compact
-          currencyCode={currencyCode}
-          products={initialProducts}
-        />
-      ) : status === "loading" ||
-      status === "stalled" ||
-      products.length < items.length ? (
+      status === "loading" ? (
+        initialResults
+      ) : status === "loading" || products.length < items.length ? (
         <div
           aria-label="Loading catalog"
           className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6"
@@ -925,12 +1013,12 @@ function CatalogResults({
           className={`grid w-full gap-x-3 gap-y-7 md:gap-x-6 md:gap-y-10 ${urlState.view === "list" ? "grid-cols-1" : "grid-cols-2 md:grid-cols-3"}`}
           data-testid="catalog-products"
         >
-          {items.map((hit, index) => {
-            const product = productMap.get(hit.objectID)
-            if (!product) {
-              return null
-            }
-            return (
+          {items
+            .flatMap((hit) => {
+              const product = productMap.get(hit.objectID)
+              return product ? [{ hit, product }] : []
+            })
+            .map(({ hit, product }, index) => (
               <li key={hit.objectID}>
                 <ProductTile
                   countryCode={countryCode}
@@ -944,8 +1032,7 @@ function CatalogResults({
                   toggleSaved={(selected) => void toggleSaved(selected)}
                 />
               </li>
-            )
-          })}
+            ))}
         </ul>
       )}
     </div>
@@ -957,13 +1044,13 @@ export default function CatalogExperience({
   currencyCode,
   isLoggedIn,
   initialWishlist,
-  initialProducts,
+  initialResults,
 }: {
   countryCode: string
   currencyCode: string
   isLoggedIn: boolean
   initialWishlist: WishlistItem[]
-  initialProducts: HttpTypes.StoreProduct[]
+  initialResults: ReactNode
 }) {
   const [searchQuery, setSearchQuery] = useQueryState(
     "q",
@@ -1016,50 +1103,39 @@ export default function CatalogExperience({
           </h1>
         </div>
       </div>
-      <InstantSearch
-        indexName={PRODUCT_INDEX_NAME}
-        searchClient={searchClient as unknown as SearchClient}
-        future={{ preserveSharedStateOnUnmount: true }}
-      >
-        <Configure
-          hitsPerPage={100}
-          query={query}
-          facets={["size_values", "color_values", "category"]}
+      <div className="mb-5 flex min-h-14 items-center gap-3 rounded-pill border border-line bg-surface-muted px-4 focus-within:border-line-strong">
+        <Search
+          aria-hidden="true"
+          className="shrink-0 text-ink-muted"
+          size={19}
         />
-        <div className="mb-5 flex min-h-14 items-center gap-3 rounded-pill border border-line bg-surface-muted px-4 focus-within:border-line-strong">
-          <Search
-            aria-hidden="true"
-            className="shrink-0 text-ink-muted"
-            size={19}
-          />
-          <input
-            aria-label="Search catalog"
-            className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink outline-none placeholder:text-ink-muted"
-            onChange={(event) => updateQuery(event.target.value)}
-            placeholder="Search pieces"
-            type="search"
-            value={inputValue}
-          />
-          {inputValue ? (
-            <button
-              aria-label="Clear search"
-              className="flex size-11 items-center justify-center rounded-pill text-ink-muted focus-visible:outline-2 focus-visible:outline-ink"
-              onClick={() => updateQuery("")}
-              type="button"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-        <CatalogResults
-          countryCode={countryCode}
-          currencyCode={currencyCode}
-          initialWishlist={initialWishlist}
-          isLoggedIn={isLoggedIn}
-          initialProducts={initialProducts}
-          searchQuery={query}
+        <input
+          aria-label="Search catalog"
+          className="min-w-0 flex-1 bg-transparent text-[15px] leading-[22px] text-ink outline-none placeholder:text-ink-muted"
+          onChange={(event) => updateQuery(event.target.value)}
+          placeholder="Search pieces"
+          type="search"
+          value={inputValue}
         />
-      </InstantSearch>
+        {inputValue ? (
+          <button
+            aria-label="Clear search"
+            className="flex size-11 items-center justify-center rounded-pill text-ink-muted focus-visible:outline-2 focus-visible:outline-ink"
+            onClick={() => updateQuery("")}
+            type="button"
+          >
+            <X size={18} aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
+      <CatalogResults
+        countryCode={countryCode}
+        currencyCode={currencyCode}
+        initialWishlist={initialWishlist}
+        isLoggedIn={isLoggedIn}
+        initialResults={initialResults}
+        searchQuery={query}
+      />
     </div>
   )
 }

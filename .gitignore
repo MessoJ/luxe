@@ -59,3 +59,21 @@ yarn-error.log*
 ehthumbs.db
 Thumbs.db
 **/.DS_Store
+
+
+# Medusa runtime & build caches
+**/.medusa/
+*.log
+
+# Local test media uploads & derivatives generated during test runs
+apps/backend/static/*media-upload*
+apps/backend/static/*-productTile-*
+apps/backend/static/*-pdpGallery-*
+apps/backend/static/*-cartThumbnail-*
+apps/backend/static/*-searchRow-*
+apps/backend/static/*-adminPreview-*
+apps/backend/static/*-socialShare-*
+
+# Raw image generation inbox and untracked runtime static uploads
+assets-inbox/
+apps/backend/static/*

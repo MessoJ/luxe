@@ -16,6 +16,7 @@ import {
 import {
   calculateLuxeShippingPrice,
   getLuxeShippingCartItemTotal,
+  LUXE_FREE_SHIPPING_THRESHOLD_KES,
   LuxeShippingOptionDataSchema,
   LUXE_SHIPPING_METHODS,
   resolveLuxeShippingLocation,
@@ -23,6 +24,10 @@ import {
 
 class LuxeManualFulfillmentProviderService extends AbstractFulfillmentProviderService {
   static identifier = "luxe-manual";
+
+  constructor(_container: Record<string, unknown>, _options: Record<string, unknown>) {
+    super();
+  }
 
   async getFulfillmentOptions(): Promise<FulfillmentOption[]> {
     return LUXE_SHIPPING_METHODS.map((method) => ({
@@ -66,9 +71,19 @@ class LuxeManualFulfillmentProviderService extends AbstractFulfillmentProviderSe
       typeof context.luxe_cart_item_total === "number"
         ? context.luxe_cart_item_total
         : getLuxeShippingCartItemTotal(context.items);
+    const freeDeliveryThresholdKes =
+      typeof context.luxe_free_delivery_threshold_kes === "number" &&
+      Number.isFinite(context.luxe_free_delivery_threshold_kes) &&
+      context.luxe_free_delivery_threshold_kes > 0
+        ? context.luxe_free_delivery_threshold_kes
+        : LUXE_FREE_SHIPPING_THRESHOLD_KES;
 
     return {
-      calculated_amount: calculateLuxeShippingPrice(method.data, cartItemTotal),
+      calculated_amount: calculateLuxeShippingPrice(
+        method.data,
+        cartItemTotal,
+        freeDeliveryThresholdKes,
+      ),
       is_calculated_price_tax_inclusive: true,
     };
   }

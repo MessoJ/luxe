@@ -1,13 +1,23 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { MedusaError } from "@medusajs/framework/utils"
+import { MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
   StepResponse,
+  transform,
+  when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { createRemoteLinkStep } from "@medusajs/medusa/core-flows"
 import { LUXE_LOOKS_MODULE } from "../modules/luxe-looks/constants"
 import type LuxeLooksModuleService from "../modules/luxe-looks/service"
+import { LUXE_MEDIA_METADATA_KEY } from "../modules/luxe-media/constants"
+import {
+  getLuxeMediaService,
+  mediaAssetMetadata,
+  type MediaAssetRecord,
+} from "../lib/media-assets"
+import { lookHotspotsSchema } from "../modules/luxe-looks/validation"
 
 type LookData =
   Parameters<LuxeLooksModuleService["createLooks"]>[0][number]
@@ -19,9 +29,49 @@ type LookItemData =
 type LookItemRecord = Awaited<
   ReturnType<LuxeLooksModuleService["listLookItems"]>
 >[number]
+type ReplaceLookItemsResult = {
+  items: LookItemRecord[]
+  previous: LookItemRecord[]
+}
+type LookHotspots = ReturnType<typeof lookHotspotsSchema.parse>
 
 function getService(container: MedusaContainer): LuxeLooksModuleService {
   return container.resolve<LuxeLooksModuleService>(LUXE_LOOKS_MODULE)
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
+async function addLookMediaMetadata(
+  metadata: Record<string, unknown> | null | undefined,
+  imageUrl: string | null | undefined,
+  container: MedusaContainer,
+): Promise<Record<string, unknown> | null> {
+  if (!imageUrl) {
+    return metadata ?? null
+  }
+
+  const mediaService = getLuxeMediaService(container)
+  const assets = (await mediaService.listMediaAssets({
+    original_url: imageUrl,
+  })) as MediaAssetRecord[]
+  const asset = assets[0]
+  if (!asset) {
+    return metadata ?? null
+  }
+
+  const currentMetadata = metadata ?? {}
+  const currentAssets = asRecord(currentMetadata[LUXE_MEDIA_METADATA_KEY])
+  return {
+    ...currentMetadata,
+    [LUXE_MEDIA_METADATA_KEY]: {
+      ...currentAssets,
+      [imageUrl]: mediaAssetMetadata(asset),
+    },
+  }
 }
 
 function toLookData(look: LookRecord): LookData {
@@ -30,8 +80,13 @@ function toLookData(look: LookRecord): LookData {
     look_number: look.look_number,
     title: look.title,
     handle: look.handle,
+    subtitle: look.subtitle,
+    sort_order: look.sort_order,
     description: look.description,
     hero_image_url: look.hero_image_url,
+    cutout_image_url: look.cutout_image_url,
+    hotspots: look.hotspots,
+    metadata: look.metadata,
     bundle_price_kes: look.bundle_price_kes,
     compare_at_price_kes: look.compare_at_price_kes,
     status: look.status,
@@ -59,7 +114,23 @@ const createLookStep = createStep<
     input: { look: LookData },
     { container }: { container: MedusaContainer },
   ) => {
-    const [look] = await getService(container).createLooks([input.look])
+    const placeholderMetadata = {
+      ...(input.look.metadata ?? {}),
+      is_placeholder:
+        !input.look.hero_image_url ||
+        input.look.metadata?.is_placeholder === true,
+    }
+    const metadata = await addLookMediaMetadata(
+      placeholderMetadata,
+      input.look.hero_image_url,
+      container,
+    )
+    const [look] = await getService(container).createLooks([
+      {
+        ...input.look,
+        metadata,
+      },
+    ])
     if (!look) {
       throw new MedusaError(
         MedusaError.Types.UNEXPECTED_STATE,
@@ -128,6 +199,13 @@ export const createLookWithItemsWorkflow = createWorkflow(
       lookId: look.id,
       items: input.items,
     })
+    const productLinks = transform({ items }, ({ items }) =>
+      items.map((item) => ({
+        [Modules.PRODUCT]: { product_id: item.product_id },
+        [LUXE_LOOKS_MODULE]: { luxe_look_item_id: item.id },
+      })),
+    )
+    createRemoteLinkStep(productLinks)
     return new WorkflowResponse({ look, items })
   },
 )
@@ -144,12 +222,45 @@ const updateLookStep = createStep<
   ) => {
     const service = getService(container)
     const previous = await service.retrieveLook(input.id)
-    if (!Object.keys(input.updates).length) {
+    const updates = { ...input.updates }
+    if (Object.prototype.hasOwnProperty.call(input.updates, "hotspots")) {
+      const hotspots = lookHotspotsSchema.parse(input.updates.hotspots)
+      const items = await service.listLookItems({ look_id: previous.id })
+      const itemIds = new Set(items.map((item) => item.id))
+      const invalidItem = hotspots.points.find(
+        (point) => !itemIds.has(point.look_item_id),
+      )
+
+      if (invalidItem) {
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          "Each hotspot must reference a piece in this look.",
+        )
+      }
+    }
+
+    if (Object.prototype.hasOwnProperty.call(input.updates, "hero_image_url")) {
+      const metadata = {
+        ...(previous.metadata ?? {}),
+        ...(input.updates.metadata ?? {}),
+      }
+      updates.metadata = await addLookMediaMetadata(
+        {
+          ...metadata,
+          is_placeholder:
+            !input.updates.hero_image_url ||
+            metadata.is_placeholder === true,
+        },
+        input.updates.hero_image_url,
+        container,
+      )
+    }
+    if (!Object.keys(updates).length) {
       return new StepResponse(previous, { previous })
     }
     try {
       const [look] = await service.updateLooks([
-        { selector: { id: input.id }, data: input.updates },
+        { selector: { id: input.id }, data: updates },
       ])
       if (!look) {
         return StepResponse.permanentFailure(
@@ -183,7 +294,7 @@ const updateLookStep = createStep<
 
 const replaceLookItemsStep = createStep<
   { lookId: string; items?: LookItemData[] },
-  LookItemRecord[],
+  ReplaceLookItemsResult,
   {
     lookId: string
     previous: LookItemRecord[]
@@ -198,11 +309,10 @@ const replaceLookItemsStep = createStep<
     const service = getService(container)
     const previous = await service.listLookItems({ look_id: input.lookId })
     if (input.items === undefined) {
-      return new StepResponse(previous, {
-        lookId: input.lookId,
-        previous,
-        changed: false,
-      })
+      return new StepResponse(
+        { items: previous, previous },
+        { lookId: input.lookId, previous, changed: false },
+      )
     }
     const compensation = {
       lookId: input.lookId,
@@ -219,7 +329,7 @@ const replaceLookItemsStep = createStep<
           look_id: input.lookId,
         })),
       )
-      return new StepResponse(items, compensation)
+      return new StepResponse({ items, previous }, compensation)
     } catch (error) {
       return StepResponse.permanentFailure(
         `Could not replace look items: ${String(error)}`,
@@ -255,6 +365,75 @@ const replaceLookItemsStep = createStep<
   },
 )
 
+const remapLookHotspotsStep = createStep<
+  {
+    look: LookRecord
+    items: ReplaceLookItemsResult
+    remap: boolean
+  },
+  LookRecord,
+  { id: string; hotspots: LookHotspots } | undefined
+>(
+  "remap-look-hotspots",
+  async (
+    input: {
+      look: LookRecord
+      items: ReplaceLookItemsResult
+      remap: boolean
+    },
+    { container }: { container: MedusaContainer },
+  ) => {
+    if (!input.remap) {
+      return new StepResponse(input.look)
+    }
+
+    const previousHotspots = lookHotspotsSchema.parse(input.look.hotspots)
+    const points = previousHotspots.points.flatMap((point) => {
+      const previous = input.items.previous.find(
+        (item) => item.id === point.look_item_id,
+      )
+      const current = input.items.items.find(
+        (item) => item.position === previous?.position,
+      )
+
+      return current ? [{ ...point, look_item_id: current.id }] : []
+    })
+    const hotspots = { points }
+    const [look] = await getService(container).updateLooks([
+      {
+        selector: { id: input.look.id },
+        data: { hotspots },
+      },
+    ])
+    if (!look) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "Look hotspot remapping did not return a record.",
+      )
+    }
+
+    return new StepResponse(look, {
+      id: look.id,
+      hotspots: previousHotspots,
+    })
+  },
+  async (
+    compensation:
+      | { id: string; hotspots: LookHotspots }
+      | undefined,
+    { container }: { container: MedusaContainer },
+  ) => {
+    if (compensation) {
+      await getService(container).updateLooks([
+        {
+          selector: { id: compensation.id },
+          data: { hotspots: compensation.hotspots },
+        },
+      ])
+    }
+  },
+)
+
 export const updateLookWithItemsWorkflow = createWorkflow(
   "update-look-with-items",
   (input: {
@@ -267,7 +446,25 @@ export const updateLookWithItemsWorkflow = createWorkflow(
       lookId: input.id,
       items: input.items,
     })
-    return new WorkflowResponse({ look, items })
+    const shouldRemap = transform(input, ({ items }) => items !== undefined)
+    const lookWithCurrentHotspots = remapLookHotspotsStep({
+      look,
+      items,
+      remap: shouldRemap,
+    })
+    when(input, ({ items }) => items !== undefined).then(() => {
+      const productLinks = transform({ items }, ({ items }) =>
+        items.items.map((item) => ({
+          [Modules.PRODUCT]: { product_id: item.product_id },
+          [LUXE_LOOKS_MODULE]: { luxe_look_item_id: item.id },
+        })),
+      )
+      createRemoteLinkStep(productLinks)
+    })
+    return new WorkflowResponse({
+      look: lookWithCurrentHotspots,
+      items: transform({ items }, ({ items }) => items.items),
+    })
   },
 )
 

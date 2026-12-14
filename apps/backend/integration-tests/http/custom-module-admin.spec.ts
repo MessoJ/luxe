@@ -90,6 +90,90 @@ medusaIntegrationTestRunner({
       storeHeaders = { "x-publishable-api-key": apiKey.token }
     })
 
+    describe("Storefront Settings API", () => {
+      it("updates the free-delivery threshold used by storefront settings and shipping policy", async () => {
+        const original = await api.get("/admin/storefront-settings", {
+          headers,
+        })
+        expect(original.status).toBe(200)
+        const updatedSettings = {
+          ...original.data.settings,
+          free_delivery_threshold: {
+            ...original.data.settings.free_delivery_threshold,
+            amount: 4200,
+          },
+        }
+
+        const saved = await api.post(
+          "/admin/storefront-settings",
+          { settings: updatedSettings },
+          { headers },
+        )
+        expect(saved.status).toBe(200)
+
+        const [publicSettings, shippingPolicy] = await Promise.all([
+          api.get("/store/storefront-settings", { headers: storeHeaders }),
+          api.get("/store/shipping-policy", { headers: storeHeaders }),
+        ])
+        expect(publicSettings.data.free_delivery_threshold.amount).toBe(4200)
+        expect(shippingPolicy.data.free_standard_delivery_threshold_kes).toBe(
+          4200,
+        )
+
+        const invalid = await api.post(
+          "/admin/storefront-settings",
+          {
+            settings: {
+              ...updatedSettings,
+              delivery_progress_wording: {
+                ...updatedSettings.delivery_progress_wording,
+                reached_threshold: "Free shipping included",
+              },
+            },
+          },
+          { headers, validateStatus: () => true },
+        )
+        expect(invalid.status).toBe(400)
+
+        const missingAmountToken = await api.post(
+          "/admin/storefront-settings",
+          {
+            settings: {
+              ...updatedSettings,
+              delivery_progress_wording: {
+                ...updatedSettings.delivery_progress_wording,
+                below_threshold: "Keep shopping for standard delivery.",
+              },
+            },
+          },
+          { headers, validateStatus: () => true },
+        )
+        expect(missingAmountToken.status).toBe(400)
+
+        const invalidInterval = await api.post(
+          "/admin/storefront-settings",
+          {
+            settings: {
+              ...updatedSettings,
+              lookbook_autoplay: {
+                ...updatedSettings.lookbook_autoplay,
+                interval_ms: 2500,
+              },
+            },
+          },
+          { headers, validateStatus: () => true },
+        )
+        expect(invalidInterval.status).toBe(400)
+
+        const restored = await api.post(
+          "/admin/storefront-settings",
+          { settings: original.data.settings },
+          { headers },
+        )
+        expect(restored.status).toBe(200)
+      })
+    })
+
     describe("Looks Admin API CRUD", () => {
       let id: string
 
@@ -111,6 +195,7 @@ medusaIntegrationTestRunner({
         expect(created.status).toBe(201)
         id = created.data.look.id
         expect(created.data.look.items).toHaveLength(2)
+        const firstItemId = created.data.look.items[0].id
 
         const listed = await api.get("/admin/looks", { headers })
         expect(listed.status).toBe(200)
@@ -119,6 +204,31 @@ medusaIntegrationTestRunner({
         const read = await api.get(`/admin/looks/${id}`, { headers })
         expect(read.status).toBe(200)
         expect(read.data.look.look_number).toBe("Look 01")
+
+        const hotspotUpdate = await api.post(
+          `/admin/looks/${id}`,
+          {
+            hotspots: {
+              points: [{ look_item_id: firstItemId, x: 42, y: 58 }],
+            },
+          },
+          { headers },
+        )
+        expect(hotspotUpdate.status).toBe(200)
+        expect(hotspotUpdate.data.look.hotspots.points).toEqual([
+          { look_item_id: firstItemId, x: 42, y: 58 },
+        ])
+
+        const foreignHotspot = await api.post(
+          `/admin/looks/${id}`,
+          {
+            hotspots: {
+              points: [{ look_item_id: "look_item_not_owned", x: 50, y: 50 }],
+            },
+          },
+          { headers, validateStatus: () => true },
+        )
+        expect(foreignHotspot.status).toBe(400)
 
         const updated = await api.post(
           `/admin/looks/${id}`,

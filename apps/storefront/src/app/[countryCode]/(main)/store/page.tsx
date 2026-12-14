@@ -6,6 +6,7 @@ import { listWishlistItems } from "@lib/data/wishlist"
 import { getRegion } from "@lib/data/regions"
 import { listProducts } from "@lib/data/products"
 import CatalogExperience from "@modules/store/components/catalog-experience"
+import CatalogGrid from "@modules/store/components/catalog-grid"
 
 export const metadata: Metadata = {
   title: "Shop",
@@ -36,7 +37,13 @@ export default async function StorePage(props: {
     <CatalogExperience
       countryCode={countryCode}
       currencyCode={region.currency_code}
-      initialProducts={initialCatalog.response.products}
+      initialResults={
+        <CatalogGrid
+          compact
+          currencyCode={region.currency_code}
+          products={initialCatalog.response.products}
+        />
+      }
       initialWishlist={initialWishlist}
       isLoggedIn={Boolean(customer)}
     />

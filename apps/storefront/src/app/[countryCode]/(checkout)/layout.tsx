@@ -1,5 +1,6 @@
+import BrandLogo from "@modules/common/components/brand-logo"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import ChevronDown from "@modules/common/icons/chevron-down"
+import { ArrowLeft, ShieldCheck } from "lucide-react"
 
 export default function CheckoutLayout({
   children,
@@ -7,33 +8,40 @@ export default function CheckoutLayout({
   children: React.ReactNode
 }) {
   return (
-    <div className="relative w-full bg-canvas small:min-h-screen">
-      <div className="h-16 border-b border-line bg-surface">
-        <nav className="flex h-full items-center content-container justify-between">
+    <div className="relative min-h-dvh w-full bg-canvas">
+      <header className="sticky top-0 z-30 h-16 border-b border-line bg-surface/95 backdrop-blur-sm">
+        <nav className="content-container flex h-full items-center justify-between gap-4">
           <LocalizedClientLink
             href="/cart"
-            className="flex flex-1 basis-0 items-center gap-x-2 text-[13px] leading-[18px] font-semibold text-ink"
+            className="flex flex-1 basis-0 items-center gap-x-2 text-[13px] font-semibold leading-[18px] text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             data-testid="back-to-cart-link"
           >
-            <ChevronDown className="rotate-90" size={16} />
-            <span className="mt-px hidden small:block text-ink-muted hover:text-ink">
-              Back to shopping cart
-            </span>
-            <span className="mt-px block small:hidden text-ink-muted hover:text-ink">
-              Back
-            </span>
+            <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="hidden small:inline">Back to shopping cart</span>
+            <span className="inline small:hidden">Back</span>
           </LocalizedClientLink>
           <LocalizedClientLink
             href="/"
-            className="text-[17px] leading-[22px] font-semibold text-ink"
+            aria-label="Luxe & Lace home"
+            className="flex items-center justify-center py-1 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
             data-testid="store-link"
           >
-            Luxe & Lace
+            <BrandLogo
+              variant="horizontal"
+              tone="dark"
+              priority
+              className="h-5 w-auto sm:h-[22px]"
+            />
           </LocalizedClientLink>
-          <div className="flex-1 basis-0" />
+          <div className="flex flex-1 basis-0 items-center justify-end gap-1.5 text-[12px] leading-4 text-ink-muted">
+            <ShieldCheck size={16} strokeWidth={1.75} aria-hidden="true" />
+            <span className="hidden small:inline">Discreet &amp; encrypted</span>
+          </div>
         </nav>
-      </div>
-      <div className="relative" data-testid="checkout-container">{children}</div>
+      </header>
+      <main className="relative pb-12" data-testid="checkout-container">
+        {children}
+      </main>
     </div>
   )
 }

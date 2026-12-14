@@ -13,7 +13,9 @@ export async function GET(
   res: MedusaResponse,
 ): Promise<void> {
   const service = req.scope.resolve<LuxeLooksModuleService>(LUXE_LOOKS_MODULE)
-  const looks = await service.listLooks()
+  const looks = (await service.listLooks()).sort(
+    (left, right) => left.sort_order - right.sort_order,
+  )
   const items = await service.listLookItems()
 
   res.json({

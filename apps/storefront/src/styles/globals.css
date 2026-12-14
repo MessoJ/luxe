@@ -35,7 +35,7 @@
   --shadow-sheet: 0 -10px 40px rgb(17 17 17 / 0.16);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: ui-serif, Georgia, serif;
+  --font-serif: var(--font-fraunces), ui-serif, Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, monospace;
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -55,11 +55,29 @@
     background-color: var(--color-canvas);
     color: var(--color-ink);
   }
+
+  .lookbook-stage-slide {
+    transform: scale(calc(1 - var(--stage-d, 0) * 0.14));
+    opacity: calc(1 - var(--stage-d, 0) * 0.4);
+    filter: blur(calc(var(--stage-d, 0) * 6px));
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lookbook-stage-slide {
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
 }
 
 @media (max-width: 767px) {
   body:has(nav[aria-label="Primary navigation"]) .dock-content {
     min-height: calc(100dvh - 64px);
+  }
+
+  body:has(nav[aria-label="Primary navigation"]):not(:has(footer)) .dock-content {
     padding-bottom: calc(var(--dock-height) + var(--safe-bottom) + 16px);
   }
 

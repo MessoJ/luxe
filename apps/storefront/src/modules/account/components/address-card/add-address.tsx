@@ -1,7 +1,7 @@
 "use client"
 
 import { Plus } from "@medusajs/icons"
-import { Button, Heading } from "@modules/common/components/ui"
+import { Button } from "@modules/common/components/ui"
 import { useActionState } from "react"
 
 import { addCustomerAddress } from "@lib/data/customer"
@@ -41,22 +41,30 @@ const AddAddress = ({
   return (
     <>
       <button
-        className="border border-ui-border-base rounded-rounded p-5 min-h-[220px] h-full w-full flex flex-col justify-between"
+        type="button"
+        className="flex min-h-[210px] h-full w-full flex-col justify-between rounded-card border border-dashed border-ink/25 bg-canvas/70 p-5 text-left transition-colors hover:border-ink/50 hover:bg-canvas"
         onClick={open}
         data-testid="add-address-button"
       >
-        <span className="text-base-semi">New address</span>
-        <Plus />
+        <div className="space-y-1">
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-muted">
+            Add location
+          </span>
+          <span className="block font-serif text-[20px] font-normal text-ink">
+            New address
+          </span>
+        </div>
+        <span className="inline-flex size-10 items-center justify-center rounded-pill border border-line bg-surface text-ink">
+          <Plus />
+        </span>
       </button>
 
       <Modal isOpen={state} close={close} data-testid="add-address-modal">
-        <Modal.Title>
-          <Heading className="mb-2">Add address</Heading>
-        </Modal.Title>
-        <form action={formAction}>
+        <Modal.Title>Add shipping address</Modal.Title>
+        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
           <Modal.Body>
-            <div className="flex flex-col gap-y-2">
-              <div className="grid grid-cols-2 gap-x-2">
+            <div className="flex flex-col gap-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <Input
                   label="First name"
                   name="first_name"
@@ -73,7 +81,7 @@ const AddAddress = ({
                 />
               </div>
               <Input
-                label="Company"
+                label="Company / Building (optional)"
                 name="company"
                 autoComplete="organization"
                 data-testid="company-input"
@@ -86,12 +94,12 @@ const AddAddress = ({
                 data-testid="address-1-input"
               />
               <Input
-                label="Apartment, suite, etc."
+                label="Apartment, estate, or Pick-Up Mtaani spot"
                 name="address_2"
                 autoComplete="address-line2"
                 data-testid="address-2-input"
               />
-              <div className="grid grid-cols-[144px_1fr] gap-x-2">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[144px_1fr]">
                 <Input
                   label="Postal code"
                   name="postal_code"
@@ -100,7 +108,7 @@ const AddAddress = ({
                   data-testid="postal-code-input"
                 />
                 <Input
-                  label="City"
+                  label="City / Town"
                   name="city"
                   required
                   autoComplete="locality"
@@ -108,7 +116,7 @@ const AddAddress = ({
                 />
               </div>
               <Input
-                label="Province / State"
+                label="County / Province"
                 name="province"
                 autoComplete="address-level1"
                 data-testid="state-input"
@@ -123,13 +131,13 @@ const AddAddress = ({
               <Input
                 label="Phone"
                 name="phone"
-                autoComplete="phone"
+                autoComplete="tel"
                 data-testid="phone-input"
               />
             </div>
             {formState.error && (
               <div
-                className="text-rose-500 text-small-regular py-2"
+                className="mt-3 rounded-tile border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-danger"
                 data-testid="address-error"
               >
                 {formState.error}
@@ -137,18 +145,21 @@ const AddAddress = ({
             )}
           </Modal.Body>
           <Modal.Footer>
-            <div className="flex gap-3 mt-6">
-              <Button
-                type="reset"
-                variant="secondary"
-                onClick={close}
-                className="h-10"
-                data-testid="cancel-button"
-              >
-                Cancel
-              </Button>
-              <SubmitButton data-testid="save-button">Save</SubmitButton>
-            </div>
+            <Button
+              type="reset"
+              variant="secondary"
+              onClick={close}
+              className="h-10 rounded-pill border border-line bg-canvas px-4 text-ink hover:bg-elevated"
+              data-testid="cancel-button"
+            >
+              Cancel
+            </Button>
+            <SubmitButton
+              className="h-10 rounded-pill px-5"
+              data-testid="save-button"
+            >
+              Save address
+            </SubmitButton>
           </Modal.Footer>
         </form>
       </Modal>

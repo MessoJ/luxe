@@ -8,6 +8,7 @@ import OnboardingCta from "@modules/order/components/onboarding-cta"
 import OrderDetails from "@modules/order/components/order-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
+import MarketingEventTrigger from "@modules/marketing/components/marketing-event-trigger"
 import { HttpTypes } from "@medusajs/types"
 
 type OrderCompletedTemplateProps = {
@@ -20,9 +21,31 @@ export default async function OrderCompletedTemplate({
   const cookies = await nextCookies()
 
   const isOnboarding = cookies.get("_medusa_onboarding")?.value === "true"
+  const orderMetadata =
+    order.metadata && typeof order.metadata === "object"
+      ? (order.metadata as Record<string, unknown>)
+      : {}
+  const sharedPurchaseEventId =
+    typeof orderMetadata.luxe_purchase_event_id === "string" &&
+    orderMetadata.luxe_purchase_event_id.length > 0
+      ? orderMetadata.luxe_purchase_event_id
+      : `purchase-${order.id}`
 
   return (
     <div className="min-h-[calc(100vh-64px)] bg-canvas py-6 md:py-10">
+      <MarketingEventTrigger
+        name="Purchase"
+        eventId={sharedPurchaseEventId}
+        valueKes={Number(order.total ?? 0) || 0}
+        currency={order.currency_code?.toUpperCase() || "KES"}
+        items={(order.items ?? [])
+          .filter((item) => Boolean(item.product_id))
+          .map((item) => ({
+            product_id: item.product_id!,
+            quantity: item.quantity || 1,
+            price_kes: Number(item.unit_price ?? 0) || 0,
+          }))}
+      />
       <div className="content-container flex h-full w-full max-w-4xl flex-col items-center justify-center gap-y-6">
         {isOnboarding && <OnboardingCta orderId={order.id} />}
         <div
