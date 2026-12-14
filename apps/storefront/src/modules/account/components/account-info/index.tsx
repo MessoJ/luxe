@@ -1,5 +1,7 @@
 import { Disclosure } from "@headlessui/react"
-import { Badge, Button, clx } from "@modules/common/components/ui"
+import { Button, clx } from "@modules/common/components/ui"
+import ErrorMessage from "@modules/checkout/components/error-message"
+import SuccessMessage from "@modules/common/components/success-message"
 import { useEffect } from "react"
 
 import useToggleState from "@lib/hooks/use-toggle-state"
@@ -85,9 +87,10 @@ const AccountInfo = ({
           )}
           data-testid="success-message"
         >
-          <Badge className="mt-3 rounded-pill px-3 py-1.5" color="green">
-            <span>{label} updated successfully</span>
-          </Badge>
+          <SuccessMessage
+            message={isSuccess ? `${label} saved.` : null}
+            detail="Your updated details are now active."
+          />
         </Disclosure.Panel>
       </Disclosure>
 
@@ -104,9 +107,7 @@ const AccountInfo = ({
           )}
           data-testid="error-message"
         >
-          <Badge className="mt-3 rounded-pill px-3 py-1.5" color="red">
-            <span>{errorMessage}</span>
-          </Badge>
+          <ErrorMessage error={isError ? errorMessage : null} />
         </Disclosure.Panel>
       </Disclosure>
 
