@@ -186,6 +186,7 @@ export default function PhotorealisticFitPreview({
   const dragLastXRef = useRef<number | null>(null)
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [isNearViewport, setIsNearViewport] = useState(Boolean(modalCompact))
+  const [warmAllAngles, setWarmAllAngles] = useState(false)
 
   useEffect(() => {
     if (isNearViewport) return
@@ -201,7 +202,7 @@ export default function PhotorealisticFitPreview({
           observer.disconnect()
         }
       },
-      { rootMargin: "250px" },
+      { rootMargin: "0px", threshold: 0.05 },
     )
     observer.observe(node)
     return () => observer.disconnect()
@@ -394,7 +395,7 @@ export default function PhotorealisticFitPreview({
     }
 
     void renderAngle(angleIndex).then(() => {
-      if (cancelled) return
+      if (cancelled || !warmAllAngles) return
       const order = Array.from(
         { length: ANGLE_STEP_COUNT },
         (_, offset) => (angleIndex + offset) % ANGLE_STEP_COUNT,
@@ -421,9 +422,10 @@ export default function PhotorealisticFitPreview({
     normalizedCategory,
     resolution,
     skinTone,
+    warmAllAngles,
   ])
 
-  // Preload raw frames cleanly once near viewport
+  // Preload active raw frame first, warming remaining angles only on rotation interaction
   useEffect(() => {
     if (!isNearViewport) return
     const urls =
@@ -432,11 +434,16 @@ export default function PhotorealisticFitPreview({
         : resolution.mode === "neutral_silhouette"
           ? resolution.baseFrames
           : []
-    for (const src of urls) {
+    const targets = warmAllAngles
+      ? urls
+      : urls[angleIndex]
+        ? [urls[angleIndex]]
+        : []
+    for (const src of targets) {
       const img = new Image()
       img.src = src
     }
-  }, [isNearViewport, resolution])
+  }, [angleIndex, isNearViewport, resolution, warmAllAngles])
 
   const setAngle = (nextIdx: number) => {
     const wrapped =
@@ -555,7 +562,10 @@ export default function PhotorealisticFitPreview({
           {isTurntable ? (
             <button
               type="button"
-              onClick={() => setAutoSpin((s) => !s)}
+              onClick={() => {
+                setWarmAllAngles(true)
+                setAutoSpin((s) => !s)
+              }}
               aria-pressed={autoSpin}
               aria-label="Toggle 360 spin"
               className={`inline-flex min-h-7 items-center gap-1 rounded-pill border px-2.5 text-[11px] font-medium transition-colors sm:min-h-8 ${
@@ -600,6 +610,7 @@ export default function PhotorealisticFitPreview({
               if (event.key === "ArrowLeft") {
                 event.preventDefault()
                 setAutoSpin(false)
+                setWarmAllAngles(true)
                 if (isTurntable) setAngle(angleIndex - 1)
                 else if (fallbackImages.length > 1) {
                   setGalleryIndex(
@@ -609,6 +620,7 @@ export default function PhotorealisticFitPreview({
               } else if (event.key === "ArrowRight") {
                 event.preventDefault()
                 setAutoSpin(false)
+                setWarmAllAngles(true)
                 if (isTurntable) setAngle(angleIndex + 1)
                 else if (fallbackImages.length > 1) {
                   setGalleryIndex((i) => (i + 1) % fallbackImages.length)
@@ -617,6 +629,7 @@ export default function PhotorealisticFitPreview({
             }}
             onPointerDown={(event) => {
               setAutoSpin(false)
+              setWarmAllAngles(true)
               dragLastXRef.current = event.clientX
               ;(event.currentTarget as HTMLElement).setPointerCapture?.(
                 event.pointerId,
@@ -873,6 +886,7 @@ export default function PhotorealisticFitPreview({
                       type="button"
                       onClick={() => {
                         setAutoSpin(false)
+                        setWarmAllAngles(true)
                         setAngle(preset.index)
                       }}
                       className={`min-h-6 rounded-pill border px-2 text-[10px] font-medium transition-colors sm:min-h-7 sm:px-2.5 sm:text-[11px] ${

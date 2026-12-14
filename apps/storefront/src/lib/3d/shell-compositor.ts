@@ -217,7 +217,7 @@ export async function renderNeutralSilhouetteFrame(input: {
     throw new Error("Unable to get 2D canvas context")
   }
   ctx.putImageData(new ImageData(out, width, height), 0, 0)
-  const dataUrl = canvas.toDataURL("image/webp", 0.91)
+  const dataUrl = await encodeCanvasToWebpDataUrl(canvas)
 
   if (composedFrameCache.size >= MAX_COMPOSED_CACHE) {
     const oldestKey = composedFrameCache.keys().next().value
@@ -225,4 +225,23 @@ export async function renderNeutralSilhouetteFrame(input: {
   }
   composedFrameCache.set(key, dataUrl)
   return dataUrl
+}
+
+async function encodeCanvasToWebpDataUrl(
+  canvas: HTMLCanvasElement,
+): Promise<string> {
+  if (typeof canvas.toBlob === "function") {
+    const blob = await new Promise<Blob | null>((resolve) => {
+      canvas.toBlob((result) => resolve(result), "image/webp", 0.91)
+    })
+    if (blob && typeof FileReader !== "undefined") {
+      return await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result ?? ""))
+        reader.onerror = () => reject(reader.error ?? new Error("FileReader failed"))
+        reader.readAsDataURL(blob)
+      })
+    }
+  }
+  return canvas.toDataURL("image/webp", 0.91)
 }
