@@ -184,6 +184,28 @@ export default function PhotorealisticFitPreview({
   }>({ key: "", frames: {} })
 
   const dragLastXRef = useRef<number | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const [isNearViewport, setIsNearViewport] = useState(Boolean(modalCompact))
+
+  useEffect(() => {
+    if (isNearViewport) return
+    const node = rootRef.current
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsNearViewport(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: "250px" },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [isNearViewport])
 
   const effectivePieces = useMemo<FitPreviewPieceBadge[]>(() => {
     if (pieces && pieces.length > 0) return pieces
@@ -215,8 +237,9 @@ export default function PhotorealisticFitPreview({
   ])
 
   useEffect(() => {
+    if (!isNearViewport) return
     let active = true
-    fetch("/fit-preview/manifest.json", { cache: "no-store" })
+    fetch("/fit-preview/manifest.json", { cache: "force-cache" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: UnifiedManifestClient | null) => {
         if (active && data?.silhouettes && data?.variants) {
@@ -227,7 +250,7 @@ export default function PhotorealisticFitPreview({
     return () => {
       active = false
     }
-  }, [])
+  }, [isNearViewport])
 
   const resolution = useMemo(
     () =>
@@ -304,13 +327,48 @@ export default function PhotorealisticFitPreview({
     ].join("|")
   }, [garmentAppearance, resolution, skinTone])
 
-  // Render active neutral-grey silhouette angle first (~4ms), then warm remaining 7 angles quietly
+  // Render active neutral-grey silhouette angle first when near viewport, then yield via idle slices for remaining angles
   useEffect(() => {
-    if (resolution.mode !== "neutral_silhouette") return
+    if (!isNearViewport || resolution.mode !== "neutral_silhouette") return
     let cancelled = false
+    let pendingTimer:
+      | { type: "idle"; id: number }
+      | { type: "timeout"; id: ReturnType<typeof setTimeout> }
+      | null = null
     const silId = resolution.silhouetteId
     const sizeTier = resolution.sizeTier
     const { upperHex, lowerHex } = garmentAppearance
+
+    const cancelPending = () => {
+      if (!pendingTimer) return
+      if (pendingTimer.type === "idle" && "cancelIdleCallback" in window) {
+        window.cancelIdleCallback(pendingTimer.id)
+      } else if (pendingTimer.type === "timeout") {
+        clearTimeout(pendingTimer.id)
+      }
+      pendingTimer = null
+    }
+
+    const waitNextIdle = () =>
+      new Promise<void>((resolve) => {
+        if (typeof window !== "undefined" && "requestIdleCallback" in window) {
+          pendingTimer = {
+            type: "idle",
+            id: window.requestIdleCallback(() => {
+              pendingTimer = null
+              resolve()
+            }, { timeout: 250 }),
+          }
+        } else {
+          pendingTimer = {
+            type: "timeout",
+            id: setTimeout(() => {
+              pendingTimer = null
+              resolve()
+            }, 40),
+          }
+        }
+      })
 
     const renderAngle = async (idx: number) => {
       try {
@@ -344,6 +402,8 @@ export default function PhotorealisticFitPreview({
       ;(async () => {
         for (const idx of order) {
           if (cancelled) break
+          await waitNextIdle()
+          if (cancelled) break
           await renderAngle(idx)
         }
       })()
@@ -351,18 +411,21 @@ export default function PhotorealisticFitPreview({
 
     return () => {
       cancelled = true
+      cancelPending()
     }
   }, [
     angleIndex,
     compositeKey,
     garmentAppearance,
+    isNearViewport,
     normalizedCategory,
     resolution,
     skinTone,
   ])
 
-  // Preload raw frames cleanly
+  // Preload raw frames cleanly once near viewport
   useEffect(() => {
+    if (!isNearViewport) return
     const urls =
       resolution.mode === "variant_turntable"
         ? resolution.frames
@@ -373,7 +436,7 @@ export default function PhotorealisticFitPreview({
       const img = new Image()
       img.src = src
     }
-  }, [resolution])
+  }, [isNearViewport, resolution])
 
   const setAngle = (nextIdx: number) => {
     const wrapped =
@@ -442,6 +505,7 @@ export default function PhotorealisticFitPreview({
 
   return (
     <div
+      ref={rootRef}
       data-testid={dataTestId}
       data-coverage={normalizedCategory}
       data-silhouette={fitSilhouette}
@@ -828,7 +892,7 @@ export default function PhotorealisticFitPreview({
               </div>
 
               <div
-                className="flex items-center gap-1.5"
+                className="flex items-center gap-1"
                 role="group"
                 aria-label="Model skin tone"
               >
@@ -845,17 +909,22 @@ export default function PhotorealisticFitPreview({
                       aria-label={`Model tone ${tone.key}`}
                       aria-pressed={active}
                       title={`Model tone: ${tone.key}`}
-                      className={`size-4 rounded-full border-2 transition-transform sm:size-5 ${
-                        active
-                          ? isDark
-                            ? "scale-110 border-[#E5C29F]"
-                            : "scale-110 border-ink"
-                          : isDark
-                            ? "border-white/25 hover:scale-105"
-                            : "border-line-strong/40 hover:scale-105"
-                      }`}
-                      style={{ backgroundColor: tone.hex }}
-                    />
+                      className="flex size-6 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ink"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`size-4 rounded-full border-2 transition-transform sm:size-5 ${
+                          active
+                            ? isDark
+                              ? "scale-110 border-[#E5C29F]"
+                              : "scale-110 border-ink"
+                            : isDark
+                              ? "border-white/25 hover:scale-105"
+                              : "border-line-strong/40 hover:scale-105"
+                        }`}
+                        style={{ backgroundColor: tone.hex }}
+                      />
+                    </button>
                   )
                 })}
               </div>

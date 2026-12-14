@@ -107,16 +107,31 @@ export default async function Home(props: {
     return null
   }
 
-  const products = await listProductsByIds({
-    countryCode,
-    productIds: looks.flatMap((look) =>
-      look.items.map((item) => item.product_id)
-    ),
-    cache: "force-cache",
-    revalidate: 60,
-  })
+  const catalogProductsById = new Map(
+    newArrivalsResponse.products.map((product) => [product.id, product])
+  )
+  const requiredLookProductIds = Array.from(
+    new Set(looks.flatMap((look) => look.items.map((item) => item.product_id)))
+  )
+  const missingLookProductIds = requiredLookProductIds.filter(
+    (id) => !catalogProductsById.has(id)
+  )
+  const extraLookProducts = missingLookProductIds.length
+    ? await listProductsByIds({
+        countryCode,
+        productIds: missingLookProductIds,
+        cache: "force-cache",
+        revalidate: 60,
+      })
+    : []
+  for (const product of extraLookProducts) {
+    catalogProductsById.set(product.id, product)
+  }
   const productsById = new Map(
-    products.map((product) => [product.id, toLookbookProduct(product)])
+    requiredLookProductIds
+      .map((id) => catalogProductsById.get(id))
+      .filter((product): product is HttpTypes.StoreProduct => Boolean(product))
+      .map((product) => [product.id, toLookbookProduct(product)])
   )
   const lookbookLooks: LookbookLook[] = looks.map((look) => ({
     ...look,

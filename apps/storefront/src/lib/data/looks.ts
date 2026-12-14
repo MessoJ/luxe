@@ -78,7 +78,8 @@ export type CartCategorySuggestion = {
 export async function listPublishedLooks(): Promise<StoreLook[]> {
   const response = await sdk.client.fetch<unknown>("/store/looks", {
     method: "GET",
-    cache: "no-store",
+    cache: "force-cache",
+    next: { revalidate: 60, tags: ["looks", "storefront"] },
   })
 
   return StoreLooksResponseSchema.parse(response).looks

@@ -32,23 +32,43 @@ type Entry = { handle?: string | null; updated_at?: string | Date | null }
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const query = { fields: "handle,updated_at", limit: PAGE_SIZE }
 
+  const safeFetch = async <T>(fn: () => Promise<T>, fallback: T): Promise<T> => {
+    try {
+      return await fn()
+    } catch {
+      return fallback
+    }
+  }
+
   const [origin, regions, products, categories, collections] = await Promise.all([
     getSiteOrigin(),
-    listRegions(),
-    listAll<Entry>((offset) =>
-      sdk.store.product
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.products, count: res.count }))
+    safeFetch(() => listRegions(), []),
+    safeFetch(
+      () =>
+        listAll<Entry>((offset) =>
+          sdk.store.product
+            .list({ ...query, offset })
+            .then((res) => ({ items: res.products, count: res.count }))
+        ),
+      []
     ),
-    listAll<Entry>((offset) =>
-      sdk.store.category
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.product_categories, count: res.count }))
+    safeFetch(
+      () =>
+        listAll<Entry>((offset) =>
+          sdk.store.category
+            .list({ ...query, offset })
+            .then((res) => ({ items: res.product_categories, count: res.count }))
+        ),
+      []
     ),
-    listAll<Entry>((offset) =>
-      sdk.store.collection
-        .list({ ...query, offset })
-        .then((res) => ({ items: res.collections, count: res.count }))
+    safeFetch(
+      () =>
+        listAll<Entry>((offset) =>
+          sdk.store.collection
+            .list({ ...query, offset })
+            .then((res) => ({ items: res.collections, count: res.count }))
+        ),
+      []
     ),
   ])
 

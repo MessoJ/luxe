@@ -37,8 +37,8 @@ export async function getActiveContentBlocks(
         ? `/store/content-blocks?slot=${encodeURIComponent(slot)}`
         : "/store/content-blocks",
       {
-        cache: "no-store",
-        next: { tags: ["content-blocks", "storefront"] },
+        cache: "force-cache",
+        next: { revalidate: 60, tags: ["content-blocks", "storefront"] },
       }
     )
     return response.content_blocks ?? []
@@ -52,7 +52,8 @@ export async function getPublicMarketingConfig(): Promise<PublicMarketingConfig 
     const response = await sdk.client.fetch<{
       marketing?: PublicMarketingConfig
     }>("/store/marketing/config", {
-      cache: "no-store",
+      cache: "force-cache",
+      next: { revalidate: 60, tags: ["marketing-config", "storefront"] },
     })
     return response.marketing ?? null
   } catch {
