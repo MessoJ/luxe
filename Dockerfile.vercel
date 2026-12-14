@@ -25,4 +25,4 @@ ENV PORT=80
 
 EXPOSE 80
 
-CMD ["sh", "-c", "if [ \"${SKIP_DB_MIGRATE}\" != \"true\" ]; then ../../node_modules/.bin/medusa db:migrate; fi && exec ../../node_modules/.bin/medusa start -H 0.0.0.0 -p ${PORT:-80}"]
+CMD ["sh", "-c", "exec ../../node_modules/.bin/medusa start -H 0.0.0.0 -p ${PORT:-80}"]
