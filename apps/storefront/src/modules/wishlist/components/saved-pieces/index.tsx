@@ -7,10 +7,12 @@ import { Heart } from "lucide-react"
 
 import { removeWishlistItem, type WishlistItem } from "@lib/data/wishlist"
 import { listProductsByIds } from "@lib/data/products"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { getStoreImageUrl } from "@lib/util/get-store-image-url"
 import { BLUR_PLACEHOLDER } from "@lib/util/image-blur"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 const STORAGE_KEY = "luxe.wishlist.v1"
@@ -65,7 +67,13 @@ export default function SavedPieces({
       })
       .catch((caught: unknown) => {
         if (active) {
-          setError(caught instanceof Error ? caught.message : "Saved pieces could not be loaded.")
+          setError(
+            formatCustomerError(
+              caught,
+              "We couldn't load your saved pieces right now. Refresh the page to try again.",
+              "general",
+            ),
+          )
         }
       })
     return () => {
@@ -92,7 +100,13 @@ export default function SavedPieces({
         previous.filter((entry) => entry.product_id !== item.product_id),
       )
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "This piece could not be removed.")
+      setError(
+        formatCustomerError(
+          caught,
+          "We couldn't remove that piece right now. Please try again.",
+          "general",
+        ),
+      )
     }
   }
 
@@ -102,11 +116,7 @@ export default function SavedPieces({
       data-testid="saved-pieces"
     >
       <h1 className="text-[28px] font-bold leading-8 text-ink">Saved pieces</h1>
-      {error ? (
-        <p className="mt-4 text-[13px] leading-[18px] text-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <ErrorMessage error={error} context="general" className="mt-4" />
       {!loaded || (wishlist.length > 0 && products.length < wishlist.length) ? (
         <div aria-label="Loading saved pieces" className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-6">
           {Array.from({ length: 2 }, (_, index) => (

@@ -28,7 +28,9 @@ import {
   SEARCH_PAGE_SIZE,
   type SearchSortOption,
 } from "@lib/search-query"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { convertToLocale } from "@lib/util/money"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 
@@ -251,10 +253,11 @@ function SearchResults({
           setProductState({
             ids: productIds,
             products: [],
-            error:
-              caught instanceof Error
-                ? caught.message
-                : "Search result images could not be loaded.",
+            error: formatCustomerError(
+              caught,
+              "We couldn't load full product images right now. Try again in a moment.",
+              "general"
+            ),
           })
         }
       })
@@ -291,21 +294,20 @@ function SearchResults({
 
   if (status === "error") {
     return (
-      <div
-        className="rounded-card border border-line bg-surface py-12 text-center"
-        role="alert"
-      >
-        <p className="text-[15px] leading-[22px] text-danger">
-          Search is unavailable right now
-          {error?.message ? `: ${error.message}` : "."}
-        </p>
-        <button
-          className="mt-4 rounded-pill border border-line-strong px-5 py-2.5 text-[14px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          onClick={() => refresh()}
-          type="button"
-        >
-          Try again
-        </button>
+      <div className="py-4">
+        <ErrorMessage
+          error={
+            formatCustomerError(
+              error,
+              "Search is unavailable right now. Please try again in a moment.",
+              "general"
+            )
+          }
+          context="general"
+          actionLabel="Try again"
+          onAction={() => refresh()}
+          className="mx-auto max-w-lg"
+        />
       </div>
     )
   }
@@ -383,18 +385,13 @@ function SearchResults({
       </div>
 
       {productError ? (
-        <div className="mb-4 flex flex-wrap items-center gap-3" role="alert">
-          <p className="text-[13px] leading-[18px] text-danger">
-            Product image details could not be loaded: {productError}
-          </p>
-          <button
-            className="text-[13px] font-semibold text-ink underline underline-offset-2"
-            onClick={() => setReloadProducts((version) => version + 1)}
-            type="button"
-          >
-            Try again
-          </button>
-        </div>
+        <ErrorMessage
+          error={productError}
+          context="general"
+          actionLabel="Try again"
+          onAction={() => setReloadProducts((version) => version + 1)}
+          className="mb-4"
+        />
       ) : null}
 
       <ul

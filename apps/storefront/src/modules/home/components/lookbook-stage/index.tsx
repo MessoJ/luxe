@@ -14,8 +14,10 @@ import type { StoreLook } from "@lib/data/looks"
 import type { StorefrontSettings } from "@lib/data/storefront-settings"
 import { getAvailableOptionValues, isVariantInStock } from "@lib/util/inventory"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button, Heading } from "@modules/common/components/ui"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 import CartSheet from "@modules/cart/components/cart-sheet"
@@ -882,14 +884,7 @@ function ProgressiveLookPieces({
                 Add full look to bag · {bundlePrice}
               </Button>
             </div>
-            {error ? (
-              <p
-                className="text-[13px] leading-[18px] text-danger"
-                role="alert"
-              >
-                {error}
-              </p>
-            ) : null}
+            <ErrorMessage error={error} context="cart" />
           </div>
         </div>
       </div>
@@ -1248,7 +1243,11 @@ export default function LookbookStage({
       })
     } catch (error) {
       setAddError(
-        error instanceof Error ? error.message : "The look could not be added"
+        formatCustomerError(
+          error,
+          "We couldn't add this look to your bag right now. Check each piece's availability and try again.",
+          "cart"
+        )
       )
     } finally {
       setIsAdding(false)

@@ -10,6 +10,7 @@ import { addToCart, retrieveCart } from "@lib/data/cart"
 import { syncCartAttribution, trackMarketingEvent } from "@lib/marketing/tracker"
 import { useProductVariantSelection } from "@lib/hooks/use-product-variant-selection"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { isVariantInStock } from "@lib/util/inventory"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { convertToLocale } from "@lib/util/money"
@@ -22,6 +23,7 @@ import {
   toFitPreviewCategory,
 } from "@lib/3d/garment-config"
 import CartSheet from "@modules/cart/components/cart-sheet"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 import { Button } from "@modules/common/components/ui"
 import PhotorealisticFitPreview from "@modules/products/components/photorealistic-fit-preview"
@@ -216,9 +218,11 @@ export default function QuickAddSheet({
       onOpenChange(false)
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Your bag was not updated. Try again."
+        formatCustomerError(
+          caught,
+          "We couldn't add that item to your bag right now. Please try again.",
+          "cart"
+        )
       )
     } finally {
       setAdding(false)
@@ -436,14 +440,7 @@ export default function QuickAddSheet({
                 </p>
               ) : null}
 
-              {error ? (
-                <p
-                  className="text-[13px] leading-[18px] text-danger"
-                  role="alert"
-                >
-                  {error}
-                </p>
-              ) : null}
+              <ErrorMessage error={error} context="cart" />
             </div>
 
             <div className="shrink-0 border-t border-line pt-4">

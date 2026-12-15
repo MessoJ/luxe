@@ -3,6 +3,7 @@
 import { Table, Text } from "@modules/common/components/ui"
 import { updateLineItem } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { HttpTypes } from "@medusajs/types"
 import CartItemSelect from "@modules/cart/components/cart-item-select"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -43,9 +44,11 @@ const Item = ({
       notifyCartUpdated()
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "The quantity was not updated. Try again.",
+        formatCustomerError(
+          err,
+          "We couldn't update that quantity right now. Please try again.",
+          "cart",
+        ),
       )
     } finally {
       setUpdating(false)
@@ -101,7 +104,11 @@ const Item = ({
             <DeleteButton id={item.id} />
             {updating ? <Spinner /> : null}
           </div>
-          <ErrorMessage error={error} data-testid="product-error-message" />
+          <ErrorMessage
+            error={error}
+            context="cart"
+            data-testid="product-error-message"
+          />
         </div>
       </article>
     )
@@ -203,7 +210,11 @@ const Item = ({
             />
             {updating && <Spinner />}
           </div>
-          <ErrorMessage error={error} data-testid="product-error-message" />
+          <ErrorMessage
+            error={error}
+            context="cart"
+            data-testid="product-error-message"
+          />
         </Table.Cell>
       )}
 

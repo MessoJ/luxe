@@ -5,6 +5,8 @@ import { useHits, useInstantSearch } from "react-instantsearch"
 
 import useSearchSettled from "@lib/hooks/use-search-settled"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Text } from "@modules/common/components/ui"
 import Thumbnail from "@modules/products/components/thumbnail"
 import SkeletonProductGrid from "@modules/skeletons/templates/skeleton-product-grid"
@@ -35,13 +37,17 @@ const StoreHits = ({ hitsPerPage, currencyCode }: StoreHitsProps) => {
 
   if (status === "error") {
     return (
-      <Text
-        className="py-16 text-center text-ui-fg-error"
-        data-testid="products-error"
-      >
-        Couldn&apos;t load products
-        {error?.message ? `: ${error.message}` : "."}
-      </Text>
+      <div className="py-12" data-testid="products-error">
+        <ErrorMessage
+          error={formatCustomerError(
+            error,
+            "We couldn't load products right now. Refresh or try adjusting your filters.",
+            "general"
+          )}
+          context="general"
+          className="mx-auto max-w-lg"
+        />
+      </div>
     )
   }
 

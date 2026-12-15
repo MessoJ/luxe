@@ -5,7 +5,9 @@ import { syncCartAttribution, trackMarketingEvent } from "@lib/marketing/tracker
 import { useProductVariantSelection } from "@lib/hooks/use-product-variant-selection"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { HttpTypes } from "@medusajs/types"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
 import CartSheet from "@modules/cart/components/cart-sheet"
@@ -218,9 +220,11 @@ export default function ProductActions({
       }
     } catch (error) {
       setAddError(
-        error instanceof Error
-          ? error.message
-          : "Your bag was not updated. Try adding this size again.",
+        formatCustomerError(
+          error,
+          "We couldn't add this piece to your bag. Please choose your size and try again.",
+          "cart",
+        ),
       )
     } finally {
       setIsAdding(false)
@@ -306,11 +310,7 @@ export default function ProductActions({
 
           <ProductPrice product={product} variant={selectedVariant} />
 
-          {addError ? (
-            <p className="text-[13px] leading-[18px] text-danger" role="alert">
-              {addError}
-            </p>
-          ) : null}
+          <ErrorMessage error={addError} context="cart" />
           <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-surface px-4 pb-[calc(var(--safe-bottom)+12px)] pt-3 md:static md:inset-auto md:mt-2 md:border-0 md:bg-transparent md:px-0 md:pb-0 md:pt-0">
             <div className="mx-auto flex max-w-[640px] items-center justify-between gap-3 md:block md:max-w-none">
               <div className="min-w-0 flex-1 md:hidden">

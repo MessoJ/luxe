@@ -44,7 +44,9 @@ import {
   type ProductSearchResult,
 } from "@lib/search-client"
 import { useOnline } from "@lib/hooks/use-online"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import { convertToLocale } from "@lib/util/money"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 
@@ -543,12 +545,13 @@ function QuickAdd({
         <Plus size={19} aria-hidden="true" />
       </button>
       {loadError ? (
-        <p
-          className="absolute bottom-16 right-3 z-20 max-w-[80vw] rounded-tile bg-surface px-3 py-2 text-[13px] leading-[18px] text-danger shadow-card"
-          role="alert"
-        >
-          {loadError}
-        </p>
+        <div className="absolute bottom-16 right-3 z-20 max-w-[80vw]">
+          <ErrorMessage
+            error={loadError}
+            context="cart"
+            className="mt-0 bg-surface shadow-card"
+          />
+        </div>
       ) : null}
       {QuickAddSheet ? (
         <QuickAddSheet
@@ -871,18 +874,18 @@ function CatalogResults({
 
   if (status === "error") {
     return (
-      <div className="py-16 text-center" role="alert">
-        <p className="text-[15px] leading-[22px] text-danger">
-          Catalog is unavailable right now
-          {error?.message ? `: ${error.message}` : "."}
-        </p>
-        <button
-          className="mt-4 rounded-pill border border-line-strong px-5 py-3 text-[15px] font-semibold text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          onClick={() => refresh()}
-          type="button"
-        >
-          Try again
-        </button>
+      <div className="py-12">
+        <ErrorMessage
+          error={formatCustomerError(
+            error,
+            "We couldn't load the catalog right now. Please try again in a moment.",
+            "general"
+          )}
+          context="general"
+          actionLabel="Try again"
+          onAction={() => refresh()}
+          className="mx-auto max-w-lg"
+        />
       </div>
     )
   }
@@ -958,11 +961,11 @@ function CatalogResults({
           </button>
         </div>
       </div>
-      {catalogError ? (
-        <p className="mb-4 text-[13px] leading-[18px] text-danger" role="alert">
-          {catalogError}
-        </p>
-      ) : null}
+      <ErrorMessage
+        error={catalogError}
+        context="general"
+        className="mb-4 mt-0"
+      />
       {!searchQuery &&
       !urlState.size.length &&
       !urlState.color.length &&

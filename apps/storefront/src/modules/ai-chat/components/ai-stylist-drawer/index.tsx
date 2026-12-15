@@ -624,7 +624,7 @@ export default function AiStylistDrawer({
                                   disabled={busy}
                                   aria-label={`Remove ${item.title} from bag`}
                                   onClick={() => void handleRemoveItem(item.id)}
-                                  className="flex size-7 shrink-0 items-center justify-center rounded-pill text-ink-muted transition-colors hover:bg-red-50 hover:text-danger disabled:opacity-40"
+                                  className="flex size-7 shrink-0 items-center justify-center rounded-pill text-ink-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-40"
                                 >
                                   <Trash2 size={13} />
                                 </button>
@@ -689,7 +689,7 @@ export default function AiStylistDrawer({
                           msg.role === "user"
                             ? "max-w-[85%] rounded-card rounded-br-sm bg-ink px-4 py-2.5 text-[13px] leading-[19px] text-surface"
                             : msg.role === "error"
-                              ? "w-full rounded-tile border border-red-200 bg-red-50 px-4 py-3 text-[13px] leading-[19px] text-danger"
+                              ? "w-full rounded-tile border border-danger/30 bg-danger/5 px-4 py-3 text-[13px] leading-[19px] text-danger"
                               : "max-w-[95%] rounded-card rounded-bl-sm border border-line bg-surface px-4 py-3 text-[13px] leading-[19px] text-ink shadow-sm"
                         }
                         data-testid={
@@ -1612,7 +1612,11 @@ function AiTryOnCard({
       )}
 
       {error ? (
-        <p className="text-[12px] text-danger" data-testid="ai-tryon-error">
+        <p
+          role="alert"
+          className="rounded-tile border border-danger/30 bg-danger/5 px-3 py-2 text-[12px] text-danger"
+          data-testid="ai-tryon-error"
+        >
           {error}
         </p>
       ) : null}

@@ -2,6 +2,8 @@
 
 import { Dialog, DialogPanel, DialogTitle } from "@headlessui/react"
 import { retrieveBraSizeGuide, type BraSizeGuide } from "@lib/data/size-guide"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { useState } from "react"
 
 type SizeRecommendation = {
@@ -52,9 +54,11 @@ export default function SizeGuide() {
       setGuide(await retrieveBraSizeGuide())
     } catch (cause) {
       setError(
-        cause instanceof Error
-          ? cause.message
-          : "The size guide data is unavailable. Try again."
+        formatCustomerError(
+          cause,
+          "We couldn't load the size guide right now. Please try again in a moment.",
+          "general",
+        )
       )
     } finally {
       setIsLoading(false)
@@ -171,17 +175,13 @@ export default function SizeGuide() {
                 Loading size guide…
               </p>
             ) : error && !guide ? (
-              <div className="mt-8">
-                <p className="text-[15px] leading-[22px] text-danger" role="alert">
-                  {error}
-                </p>
-                <button
-                  type="button"
-                  onClick={openGuide}
-                  className="mt-4 min-h-11 text-[15px] font-semibold text-ink underline underline-offset-4"
-                >
-                  Try again
-                </button>
+              <div className="mt-6">
+                <ErrorMessage
+                  error={error}
+                  context="general"
+                  actionLabel="Try again"
+                  onAction={openGuide}
+                />
               </div>
             ) : guide ? (
               <div className="mt-7">
@@ -234,15 +234,11 @@ export default function SizeGuide() {
                     />
                   </label>
                 </div>
-                {error ? (
-                  <p
-                    className="mt-3 text-[13px] leading-[18px] text-danger"
-                    id="size-guide-error"
-                    role="alert"
-                  >
-                    {error}
-                  </p>
-                ) : null}
+                <ErrorMessage
+                  error={error}
+                  context="general"
+                  className="mt-3"
+                />
                 <button
                   type="button"
                   onClick={findSize}

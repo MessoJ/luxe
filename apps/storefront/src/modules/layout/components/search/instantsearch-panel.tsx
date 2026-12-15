@@ -15,6 +15,8 @@ import useSearchSettled from "@lib/hooks/use-search-settled"
 import { PRODUCT_INDEX_NAME } from "@lib/search-client"
 import { searchClient } from "@lib/legacy-search-client"
 import SearchHit, { ProductHit } from "./hit"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Text } from "@modules/common/components/ui"
 
 const HITS_PER_PAGE = 12
@@ -72,13 +74,16 @@ const SearchPanel = ({ onNavigate }: { onNavigate: () => void }) => {
             Start typing to search for products.
           </Text>
         ) : status === "error" ? (
-          <Text
-            className="px-4 py-6 text-center text-ui-fg-error"
-            data-testid="search-error"
-          >
-            Couldn&apos;t search products
-            {error?.message ? `: ${error.message}` : "."}
-          </Text>
+          <div className="px-4 py-4" data-testid="search-error">
+            <ErrorMessage
+              error={formatCustomerError(
+                error,
+                "We couldn't search products right now. Try again in a moment.",
+                "general"
+              )}
+              context="general"
+            />
+          </div>
         ) : !isSettled ? (
           <Text
             className="px-4 py-6 text-center text-ui-fg-muted"
