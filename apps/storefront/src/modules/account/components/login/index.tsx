@@ -1,12 +1,13 @@
 "use client"
 
 import { login } from "@lib/data/customer"
+import { validateEmail, validatePassword } from "@lib/util/form-validation"
 import OAuthButtons from "@modules/account/components/oauth-buttons"
 import { LOGIN_VIEW } from "@modules/account/templates/login-template"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 
 type Props = {
   setCurrentView: (view: LOGIN_VIEW) => void
@@ -14,6 +15,42 @@ type Props = {
 
 const Login = ({ setCurrentView }: Props) => {
   const [message, formAction] = useActionState(login, null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const clearFieldError = (name: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev
+      const next = { ...prev }
+      delete next[name]
+      return next
+    })
+  }
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const formData = new FormData(event.currentTarget)
+    const email = String(formData.get("email") ?? "")
+    const password = String(formData.get("password") ?? "")
+
+    const errors: Record<string, string> = {}
+    const emailErr = validateEmail(email)
+    if (emailErr) errors.email = emailErr
+    const passwordErr = validatePassword(password)
+    if (passwordErr) errors.password = passwordErr
+
+    if (Object.keys(errors).length > 0) {
+      event.preventDefault()
+      setFieldErrors(errors)
+      const firstKey = Object.keys(errors)[0]
+      const target = firstKey
+        ? event.currentTarget.elements.namedItem(firstKey)
+        : null
+      if (target && "focus" in target && typeof target.focus === "function") {
+        target.focus()
+      }
+      return
+    }
+    setFieldErrors({})
+  }
 
   return (
     <div
@@ -39,7 +76,12 @@ const Login = ({ setCurrentView }: Props) => {
 
       <OAuthButtons mode="signin" />
 
-      <form className="mt-4 w-full" action={formAction}>
+      <form
+        className="mt-4 w-full"
+        action={formAction}
+        onSubmit={handleSubmit}
+        noValidate
+      >
         <div className="flex w-full flex-col gap-y-3">
           <Input
             label="Email"
@@ -47,6 +89,8 @@ const Login = ({ setCurrentView }: Props) => {
             type="email"
             title="Enter a valid email address."
             autoComplete="email"
+            error={fieldErrors.email}
+            onChange={() => clearFieldError("email")}
             required
             data-testid="email-input"
           />
@@ -55,12 +99,15 @@ const Login = ({ setCurrentView }: Props) => {
             name="password"
             type="password"
             autoComplete="current-password"
+            error={fieldErrors.password}
+            onChange={() => clearFieldError("password")}
             required
             data-testid="password-input"
           />
         </div>
         <ErrorMessage
           error={message?.state === "error" ? message.error : null}
+          context="account"
           data-testid="login-error-message"
         />
         <SubmitButton

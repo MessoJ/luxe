@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useSearchParams } from "next/navigation"
 import { Button } from "@modules/common/components/ui"
 import { confirmGuestEmailVerification } from "@lib/data/cart"
+import ErrorMessage from "@modules/checkout/components/error-message"
 
 type VerificationState = "ready" | "confirming" | "success" | "error"
 
@@ -26,13 +27,15 @@ const VerifyGuestEmail = () => {
 
   return (
     <div
-      className="max-w-sm w-full flex flex-col items-center text-center gap-y-4"
+      className="flex w-full max-w-sm flex-col items-center gap-y-4 rounded-card border border-line bg-surface p-6 text-center"
       data-testid="verify-guest-email-page"
     >
-      <h1 className="text-large-semi uppercase">Verify your email</h1>
+      <h1 className="font-serif text-[24px] font-normal leading-8 text-ink">
+        Verify your email
+      </h1>
       {state === "ready" && (
         <>
-          <p className="text-base-regular text-ui-fg-base">
+          <p className="text-[14px] leading-5 text-ink-muted">
             Confirm the email address used for this checkout.
           </p>
           <Button variant="primary" onClick={confirm}>
@@ -41,20 +44,22 @@ const VerifyGuestEmail = () => {
         </>
       )}
       {state === "confirming" && (
-        <p className="text-base-regular text-ui-fg-base">
+        <p className="text-[14px] leading-5 text-ink-muted">
           Confirming your email...
         </p>
       )}
       {state === "success" && (
-        <p className="text-base-regular text-ui-fg-base" role="status">
+        <p className="text-[14px] leading-5 text-success" role="status">
           Email verified. Return to checkout to apply WELCOME10.
         </p>
       )}
       {state === "error" && (
-        <p className="text-base-regular text-ui-fg-base" role="alert">
-          This verification link is invalid, expired, or has already been used.
-          Request another link from checkout.
-        </p>
+        <ErrorMessage
+          context="account"
+          showSupportLink
+          className="text-left"
+          error="This verification link is invalid, expired, or has already been used. Request a fresh link from checkout."
+        />
       )}
     </div>
   )

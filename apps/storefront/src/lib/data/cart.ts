@@ -106,7 +106,9 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
   const cartId = await getCartId()
 
   if (!cartId) {
-    throw new Error("No existing cart found, please create one before updating")
+    throw new Error(
+      "Your bag session wasn't ready yet. Refresh the page or add an item first."
+    )
   }
 
   const headers = {
@@ -137,13 +139,13 @@ export async function addToCart({
   countryCode: string
 }) {
   if (!variantId) {
-    throw new Error("Missing variant ID when adding to cart")
+    throw new Error("Select a size and colour before adding this item to your bag.")
   }
 
   const cart = await getOrSetCart(countryCode)
 
   if (!cart) {
-    throw new Error("Error retrieving or creating cart")
+    throw new Error("We couldn't prepare your bag right now. Please try again.")
   }
 
   const headers = {
@@ -225,13 +227,13 @@ export async function updateLineItem({
   quantity: number
 }) {
   if (!lineId) {
-    throw new Error("Missing lineItem ID when updating line item")
+    throw new Error("Select an item in your bag to update its quantity.")
   }
 
   const cartId = await getCartId()
 
   if (!cartId) {
-    throw new Error("Missing cart ID when updating line item")
+    throw new Error("Your bag could not be found. Refresh the page and try again.")
   }
 
   const headers = {
@@ -252,13 +254,13 @@ export async function updateLineItem({
 
 export async function deleteLineItem(lineId: string) {
   if (!lineId) {
-    throw new Error("Missing lineItem ID when deleting line item")
+    throw new Error("Select an item in your bag to remove it.")
   }
 
   const cartId = await getCartId()
 
   if (!cartId) {
-    throw new Error("Missing cart ID when deleting line item")
+    throw new Error("Your bag could not be found. Refresh the page and try again.")
   }
 
   const headers = {
@@ -523,7 +525,7 @@ export async function applyPromotions(codes: string[]) {
   const cartId = await getCartId()
 
   if (!cartId) {
-    throw new Error("No existing cart found")
+    throw new Error("Your bag wasn't found. Add an item to start a fresh bag.")
   }
 
   const headers = {
@@ -545,7 +547,7 @@ export async function applyPromotions(codes: string[]) {
 export async function requestGuestEmailVerification() {
   const cart = await retrieveCart(undefined, "id,email,customer_id")
   if (!cart?.id) {
-    throw new Error("No existing cart found")
+    throw new Error("Your bag wasn't found. Return to checkout and try again.")
   }
   const headers = {
     ...(await getAuthHeaders()),
@@ -611,11 +613,15 @@ export async function submitPromotionForm(
 export async function setAddresses(currentState: unknown, formData: FormData) {
   try {
     if (!formData) {
-      throw new Error("No form data found when setting addresses")
+      throw new Error(
+        "Your address details weren't received. Check your entries and try again."
+      )
     }
     const cartId = await getCartId()
     if (!cartId) {
-      throw new Error("No existing cart found when setting addresses")
+      throw new Error(
+        "Your bag session wasn't found. Return to your bag and try again."
+      )
     }
     const currentCart = await retrieveCart(
       cartId,

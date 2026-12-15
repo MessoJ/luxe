@@ -1,6 +1,7 @@
 "use client"
 
 import { acceptTransferRequest, declineTransferRequest } from "@lib/data/orders"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button, Text } from "@modules/common/components/ui"
 import { useState } from "react"
 
@@ -39,13 +40,13 @@ const TransferActions = ({ id, token }: { id: string; token: string }) => {
   return (
     <div className="flex flex-col gap-y-4">
       {status?.accept === "success" && (
-        <Text className="text-emerald-500">
-          Order transferred successfully!
+        <Text className="text-success" role="status">
+          Order transferred successfully.
         </Text>
       )}
       {status?.decline === "success" && (
-        <Text className="text-emerald-500">
-          Order transfer declined successfully!
+        <Text className="text-success" role="status">
+          Order transfer declined.
         </Text>
       )}
       {status?.accept !== "success" && status?.decline !== "success" && (
@@ -73,7 +74,7 @@ const TransferActions = ({ id, token }: { id: string; token: string }) => {
           </Button>
         </div>
       )}
-      {errorMessage && <Text className="text-red-500">{errorMessage}</Text>}
+      <ErrorMessage error={errorMessage} context="order" showSupportLink />
     </div>
   )
 }

@@ -113,7 +113,7 @@ const PaystackPaymentButton = ({
       !URL.canParse(authorizationUrl)
     ) {
       setErrorMessage(
-        "The secure Paystack checkout link is unavailable. Go back to payment and try again."
+        "The secure Paystack checkout link isn't ready yet. You haven't been charged — go back to Payment and try again."
       )
       return
     }
@@ -124,7 +124,7 @@ const PaystackPaymentButton = ({
       parsedUrl.hostname !== "checkout.paystack.com"
     ) {
       setErrorMessage(
-        "The secure Paystack checkout link is unavailable. Go back to payment and try again."
+        "The secure Paystack checkout link isn't ready yet. You haven't been charged — go back to Payment and try again."
       )
       return
     }
@@ -146,6 +146,7 @@ const PaystackPaymentButton = ({
       </Button>
       <ErrorMessage
         error={errorMessage}
+        context="payment"
         data-testid="paystack-payment-error-message"
       />
     </>
@@ -209,7 +210,8 @@ const MpesaPaymentButton = ({
       setErrorMessage(
         formatCustomerError(
           err,
-          "We received your payment but could not place the order. Please contact us."
+          "We received your payment, but couldn't finish placing the order automatically. Contact us with your M-Pesa reference so we can confirm it right away.",
+          "payment"
         )
       )
       setPlacingOrder(false)
@@ -282,7 +284,7 @@ const MpesaPaymentButton = ({
         return
       }
       setErrorMessage(
-        "We haven't received confirmation yet. Approve the prompt on your phone, then check again."
+        "We haven't received confirmation from M-Pesa yet. Approve the prompt on your phone, then check again."
       )
     } finally {
       setCheckingNow(false)
@@ -349,14 +351,17 @@ const MpesaPaymentButton = ({
         )}
 
         {pollPhase === "failed" && (
-          <Text className="mt-3 text-small-regular text-rose-500">
-            The M-Pesa payment was not completed.
-          </Text>
+          <ErrorMessage
+            context="payment"
+            error="The M-Pesa payment wasn't completed and you haven't been charged. Check your M-Pesa balance or send a new prompt."
+            className="mt-3"
+          />
         )}
 
         {pollPhase === "timeout" && (
-          <Text className="mt-3 text-small-regular text-ui-fg-subtle">
-            We haven&apos;t received confirmation yet.
+          <Text className="mt-3 text-[13px] leading-[19px] text-ink-muted">
+            We haven&apos;t received confirmation yet. You won&apos;t be
+            charged twice — tap Check again or Send a new prompt.
           </Text>
         )}
       </div>
@@ -400,6 +405,8 @@ const MpesaPaymentButton = ({
 
       <ErrorMessage
         error={errorMessage}
+        context="payment"
+        showSupportLink={Boolean(errorMessage)}
         data-testid="mpesa-payment-error-message"
       />
     </div>
@@ -421,7 +428,7 @@ const StripePaymentButton = ({
   const onPaymentCompleted = async () => {
     await placeOrder()
       .catch((err) => {
-        setErrorMessage(err.message)
+        setErrorMessage(formatCustomerError(err, undefined, "payment"))
       })
       .finally(() => {
         setSubmitting(false)
@@ -515,6 +522,8 @@ const StripePaymentButton = ({
       </Button>
       <ErrorMessage
         error={errorMessage}
+        context="payment"
+        showSupportLink={Boolean(errorMessage)}
         data-testid="stripe-payment-error-message"
       />
     </>
@@ -528,7 +537,7 @@ const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
   const onPaymentCompleted = async () => {
     await placeOrder()
       .catch((err) => {
-        setErrorMessage(err.message)
+        setErrorMessage(formatCustomerError(err, undefined, "payment"))
       })
       .finally(() => {
         setSubmitting(false)
@@ -554,6 +563,7 @@ const ManualTestPaymentButton = ({ notReady }: { notReady: boolean }) => {
       </Button>
       <ErrorMessage
         error={errorMessage}
+        context="payment"
         data-testid="manual-payment-error-message"
       />
     </>

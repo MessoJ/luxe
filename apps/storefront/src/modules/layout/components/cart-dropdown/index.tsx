@@ -11,7 +11,7 @@ import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { Fragment, useEffect, useState } from "react"
-import { ShoppingBag } from "lucide-react"
+import { ShoppingBag, AlertCircle } from "lucide-react"
 
 const CartPreview = dynamic(() => import("./cart-preview"), {
   ssr: false,
@@ -126,10 +126,11 @@ const CartDropdown = ({
       </Popover>
       {refreshError ? (
         <p
-          className="absolute right-4 top-full z-50 mt-2 rounded-tile bg-surface px-3 py-2 text-xs text-danger shadow-card"
+          className="absolute right-4 top-full z-50 mt-2 flex items-center gap-1.5 rounded-tile border border-danger/30 bg-surface px-3 py-2 text-xs text-danger shadow-card"
           role="alert"
         >
-          Bag count could not refresh. Open your bag to check.
+          <AlertCircle size={14} aria-hidden="true" className="shrink-0" />
+          <span>Bag count couldn&apos;t refresh. Open your bag to check.</span>
         </p>
       ) : null}
     </div>

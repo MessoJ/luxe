@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { FetchError } from "@medusajs/js-sdk"
@@ -28,28 +29,11 @@ export type CustomerAuthState =
   | null
 
 function formatAuthError(error: unknown): string {
-  const raw =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : String(error)
-  const lower = raw.toLowerCase()
-
-  if (
-    lower.includes("invalid email or password") ||
-    lower.includes("unauthorized")
-  ) {
-    return "Incorrect email or password. Please check your details and try again."
-  }
-  if (lower.includes("identity with email already exists")) {
-    return "An account with this email already exists. Try signing in instead."
-  }
-  if (lower.includes("fetch failed") || lower.includes("econnrefused")) {
-    return "We couldn't reach our sign-in service right now. Please try again shortly."
-  }
-  return raw.replace(/^(FetchError|Error):\s*/i, "").trim() ||
-    "Something went wrong while signing you in. Please try again."
+  return formatCustomerError(
+    error,
+    "We couldn't sign you in right now. Please try again in a moment.",
+    "account"
+  )
 }
 
 export async function getAvailableOAuthProviders(): Promise<
@@ -363,7 +347,14 @@ async function completeLogin(
   try {
     await transferCart()
   } catch (error) {
-    return { state: "error", error: String(error) }
+    return {
+      state: "error",
+      error: formatCustomerError(
+        error,
+        "You're signed in, though we couldn't link your guest bag yet. Open your bag to try again.",
+        "cart"
+      ),
+    }
   }
 
   return { state: "success" }
@@ -380,7 +371,14 @@ export async function confirmEmailVerification(
     await sdk.auth.verification.confirm({ code: token })
     return { success: true }
   } catch (error) {
-    return { success: false, error: String(error) }
+    return {
+      success: false,
+      error: formatCustomerError(
+        error,
+        "This verification link is invalid or has expired. Request a new one from sign-in.",
+        "account"
+      ),
+    }
   }
 }
 
@@ -449,18 +447,25 @@ export const addCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return {
+        success: false,
+        error: formatCustomerError(
+          err,
+          "We couldn't save this address right now. Please check your details and try again.",
+          "account"
+        ),
+      }
     })
 }
 
 export const deleteCustomerAddress = async (
   addressId: string
-): Promise<void> => {
+): Promise<{ success: boolean; error: string | null }> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  await sdk.store.customer
+  return sdk.store.customer
     .deleteAddress(addressId, headers)
     .then(async () => {
       const customerCacheTag = await getCacheTag("customers")
@@ -468,7 +473,14 @@ export const deleteCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return {
+        success: false,
+        error: formatCustomerError(
+          err,
+          "We couldn't remove that address right now. Please try again.",
+          "account"
+        ),
+      }
     })
 }
 
@@ -480,7 +492,10 @@ export const updateCustomerAddress = async (
     (currentState.addressId as string) || (formData.get("addressId") as string)
 
   if (!addressId) {
-    return { success: false, error: "Address ID is required" }
+    return {
+      success: false,
+      error: "We couldn't identify that address. Refresh the page and try again.",
+    }
   }
 
   const address = {
@@ -513,6 +528,13 @@ export const updateCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return {
+        success: false,
+        error: formatCustomerError(
+          err,
+          "We couldn't update that address right now. Please check your details and try again.",
+          "account"
+        ),
+      }
     })
 }

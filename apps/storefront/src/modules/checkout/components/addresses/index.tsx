@@ -1,5 +1,6 @@
 "use client"
 import { setAddresses } from "@lib/data/cart"
+import { validateCheckoutAddress } from "@lib/util/form-validation"
 import { Heading, Text } from "@modules/common/components/ui"
 import Spinner from "@modules/common/icons/spinner"
 import useToggleState from "@lib/hooks/use-toggle-state"
@@ -7,7 +8,7 @@ import compareAddresses from "@lib/util/compare-addresses"
 import { HttpTypes } from "@medusajs/types"
 import { LuxeShippingArea } from "@lib/data/fulfillment"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import BillingAddress from "../billing_address"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
@@ -43,6 +44,42 @@ const Addresses = ({
   }
 
   const [message, formAction] = useActionState(setAddresses, null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [validationError, setValidationError] = useState<string | null>(null)
+
+  const clearFieldError = (name: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev
+      const next = { ...prev }
+      delete next[name]
+      if (Object.keys(next).length === 0) {
+        setValidationError(null)
+      }
+      return next
+    })
+  }
+
+  const handleFormSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const errors = validateCheckoutAddress(
+      new FormData(event.currentTarget),
+      sameAsBilling
+    )
+    if (Object.keys(errors).length > 0) {
+      event.preventDefault()
+      setFieldErrors(errors)
+      setValidationError("Check the highlighted fields above to continue.")
+      const firstKey = Object.keys(errors)[0]
+      const target = firstKey
+        ? event.currentTarget.elements.namedItem(firstKey)
+        : null
+      if (target && "focus" in target && typeof target.focus === "function") {
+        target.focus()
+      }
+      return
+    }
+    setFieldErrors({})
+    setValidationError(null)
+  }
 
   const hasAddress = Boolean(
     cart?.shipping_address && cart?.billing_address && cart?.email
@@ -78,7 +115,12 @@ const Addresses = ({
         )}
       </div>
       {isOpen ? (
-        <form action={formAction} className="mt-5">
+        <form
+          action={formAction}
+          onSubmit={handleFormSubmit}
+          noValidate
+          className="mt-5"
+        >
           <div
             className="rounded-tile border border-line/70 bg-canvas/45 p-3.5 sm:p-5"
             data-testid="shipping-address-form-panel"
@@ -89,6 +131,8 @@ const Addresses = ({
               onChange={toggleSameAsBilling}
               cart={cart}
               shippingAreas={shippingAreas}
+              fieldErrors={fieldErrors}
+              onClearFieldError={clearFieldError}
             />
 
             {!sameAsBilling && (
@@ -100,7 +144,11 @@ const Addresses = ({
                   Billing address
                 </Heading>
 
-                <BillingAddress cart={cart} />
+                <BillingAddress
+                  cart={cart}
+                  fieldErrors={fieldErrors}
+                  onClearFieldError={clearFieldError}
+                />
               </div>
             )}
           </div>
@@ -112,7 +160,12 @@ const Addresses = ({
             >
               Continue to delivery
             </SubmitButton>
-            <ErrorMessage error={message} data-testid="address-error-message" />
+            <ErrorMessage
+              error={validationError ?? message}
+              context="checkout"
+              showSupportLink={Boolean(message && !validationError)}
+              data-testid="address-error-message"
+            />
           </div>
         </form>
       ) : (

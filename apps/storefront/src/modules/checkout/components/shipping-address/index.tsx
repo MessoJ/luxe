@@ -1,10 +1,10 @@
 import { HttpTypes } from "@medusajs/types"
 import type { LuxeShippingArea } from "@lib/data/fulfillment"
-import { Container, Label } from "@modules/common/components/ui"
+import { Container, Label, clx } from "@modules/common/components/ui"
 import Checkbox from "@modules/common/components/checkbox"
 import Input from "@modules/common/components/input"
 import { mapKeys } from "lodash"
-import { Lock } from "lucide-react"
+import { AlertCircle, Lock } from "lucide-react"
 import React, { useMemo, useState } from "react"
 import AddressSelect from "../address-select"
 
@@ -14,6 +14,8 @@ type ShippingAddressProps = {
   shippingAreas: LuxeShippingArea[]
   checked: boolean
   onChange: () => void
+  fieldErrors?: Record<string, string>
+  onClearFieldError?: (name: string) => void
 }
 
 const getInitialFormData = (
@@ -65,6 +67,8 @@ const ShippingAddressForm = ({
   shippingAreas,
   checked,
   onChange,
+  fieldErrors = {},
+  onClearFieldError,
   initialFormData,
 }: ShippingAddressProps & {
   initialFormData: Record<string, string>
@@ -110,6 +114,11 @@ const ShippingAddressForm = ({
         "shipping_address.province": location?.provinceCode || "",
         "shipping_address.phone": address?.phone || "",
       }))
+      onClearFieldError?.("shipping_address.first_name")
+      onClearFieldError?.("shipping_address.last_name")
+      onClearFieldError?.("shipping_address.address_1")
+      onClearFieldError?.("shipping_address.city")
+      onClearFieldError?.("shipping_address.phone")
     }
 
     if (email) {
@@ -117,6 +126,7 @@ const ShippingAddressForm = ({
         ...prevState,
         email: email,
       }))
+      onClearFieldError?.("email")
     }
   }
 
@@ -127,6 +137,7 @@ const ShippingAddressForm = ({
       ...formData,
       [e.target.name]: e.target.value,
     })
+    onClearFieldError?.(e.target.name)
   }
 
   const handleLocationChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -137,6 +148,7 @@ const ShippingAddressForm = ({
       "shipping_address.country_code": "ke",
       "shipping_address.province": location?.provinceCode || "",
     }))
+    onClearFieldError?.("shipping_address.city")
   }
 
   return (
@@ -164,6 +176,7 @@ const ShippingAddressForm = ({
           autoComplete="given-name"
           value={formData["shipping_address.first_name"]}
           onChange={handleChange}
+          error={fieldErrors["shipping_address.first_name"]}
           required
           data-testid="shipping-first-name-input"
         />
@@ -173,6 +186,7 @@ const ShippingAddressForm = ({
           autoComplete="family-name"
           value={formData["shipping_address.last_name"]}
           onChange={handleChange}
+          error={fieldErrors["shipping_address.last_name"]}
           required
           data-testid="shipping-last-name-input"
         />
@@ -194,8 +208,19 @@ const ShippingAddressForm = ({
             onChange={handleLocationChange}
             required
             aria-required="true"
+            aria-invalid={Boolean(fieldErrors["shipping_address.city"]) || undefined}
+            aria-describedby={
+              fieldErrors["shipping_address.city"]
+                ? "shipping_address.city-error"
+                : undefined
+            }
             data-testid="shipping-city-select"
-            className="h-11 w-full rounded-tile border border-line bg-surface px-4 text-[15px] leading-[22px] text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/20"
+            className={clx(
+              "h-11 w-full rounded-tile border bg-surface px-4 text-[15px] leading-[22px] text-ink transition-colors focus:outline-none focus:ring-2",
+              fieldErrors["shipping_address.city"]
+                ? "border-danger focus:border-danger focus:ring-danger/20"
+                : "border-line focus:border-ink focus:ring-ink/20"
+            )}
           >
             <option value="">Select a delivery area or town</option>
             {shippingAreas.map((area) => (
@@ -207,6 +232,20 @@ const ShippingAddressForm = ({
               </option>
             ))}
           </select>
+          {fieldErrors["shipping_address.city"] ? (
+            <p
+              id="shipping_address.city-error"
+              role="alert"
+              className="flex items-start gap-1.5 text-[12px] leading-[17px] text-danger"
+            >
+              <AlertCircle
+                size={13}
+                aria-hidden="true"
+                className="mt-0.5 shrink-0"
+              />
+              <span>{fieldErrors["shipping_address.city"]}</span>
+            </p>
+          ) : null}
         </label>
         <div className="col-span-2 grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4">
           <Input
@@ -215,6 +254,7 @@ const ShippingAddressForm = ({
             autoComplete="street-address"
             value={formData["shipping_address.address_1"]}
             onChange={handleChange}
+            error={fieldErrors["shipping_address.address_1"]}
             required
             data-testid="shipping-address-input"
           />
@@ -224,6 +264,7 @@ const ShippingAddressForm = ({
             autoComplete="postal-code"
             value={formData["shipping_address.postal_code"]}
             onChange={handleChange}
+            error={fieldErrors["shipping_address.postal_code"]}
             data-testid="shipping-postal-code-input"
           />
         </div>
@@ -259,15 +300,20 @@ const ShippingAddressForm = ({
           autoComplete="email"
           value={formData.email}
           onChange={handleChange}
+          error={fieldErrors.email}
+          hint="For discreet order and delivery updates"
           required
           data-testid="shipping-email-input"
         />
         <Input
           label="Phone"
           name="shipping_address.phone"
+          type="tel"
           autoComplete="tel"
           value={formData["shipping_address.phone"]}
           onChange={handleChange}
+          error={fieldErrors["shipping_address.phone"]}
+          hint="e.g. 0712 345 678 or +254 712 345 678"
           required
           data-testid="shipping-phone-input"
         />

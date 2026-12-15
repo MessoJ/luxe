@@ -2,12 +2,14 @@
 
 import { Plus } from "@medusajs/icons"
 import { Button } from "@modules/common/components/ui"
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 
 import { addCustomerAddress } from "@lib/data/customer"
 import useToggleState from "@lib/hooks/use-toggle-state"
+import { validateCustomerAddressForm } from "@lib/util/form-validation"
 import { HttpTypes } from "@medusajs/types"
 import CountrySelect from "@modules/checkout/components/country-select"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
 import Modal from "@modules/common/components/modal"
@@ -19,6 +21,16 @@ const AddAddress = ({
   addresses: HttpTypes.StoreCustomerAddress[]
 }) => {
   const { state, open, close: closeModal } = useToggleState(false)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+
+  const clearFieldError = (name: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev
+      const next = { ...prev }
+      delete next[name]
+      return next
+    })
+  }
 
   const [formState, formAction] = useActionState(
     async (
@@ -27,6 +39,7 @@ const AddAddress = ({
     ) => {
       const result = await addCustomerAddress(previousState, formData)
       if (result.success) {
+        setFieldErrors({})
         closeModal()
       }
       return result
@@ -35,7 +48,25 @@ const AddAddress = ({
   )
 
   const close = () => {
+    setFieldErrors({})
     closeModal()
+  }
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const errors = validateCustomerAddressForm(new FormData(event.currentTarget))
+    if (Object.keys(errors).length > 0) {
+      event.preventDefault()
+      setFieldErrors(errors)
+      const firstKey = Object.keys(errors)[0]
+      const target = firstKey
+        ? event.currentTarget.elements.namedItem(firstKey)
+        : null
+      if (target && "focus" in target && typeof target.focus === "function") {
+        target.focus()
+      }
+      return
+    }
+    setFieldErrors({})
   }
 
   return (
@@ -61,7 +92,12 @@ const AddAddress = ({
 
       <Modal isOpen={state} close={close} data-testid="add-address-modal">
         <Modal.Title>Add shipping address</Modal.Title>
-        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+        <form
+          action={formAction}
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <Modal.Body>
             <div className="flex flex-col gap-y-3">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -70,6 +106,8 @@ const AddAddress = ({
                   name="first_name"
                   required
                   autoComplete="given-name"
+                  error={fieldErrors.first_name}
+                  onChange={() => clearFieldError("first_name")}
                   data-testid="first-name-input"
                 />
                 <Input
@@ -77,6 +115,8 @@ const AddAddress = ({
                   name="last_name"
                   required
                   autoComplete="family-name"
+                  error={fieldErrors.last_name}
+                  onChange={() => clearFieldError("last_name")}
                   data-testid="last-name-input"
                 />
               </div>
@@ -91,6 +131,8 @@ const AddAddress = ({
                 name="address_1"
                 required
                 autoComplete="address-line1"
+                error={fieldErrors.address_1}
+                onChange={() => clearFieldError("address_1")}
                 data-testid="address-1-input"
               />
               <Input
@@ -105,6 +147,8 @@ const AddAddress = ({
                   name="postal_code"
                   required
                   autoComplete="postal-code"
+                  error={fieldErrors.postal_code}
+                  onChange={() => clearFieldError("postal_code")}
                   data-testid="postal-code-input"
                 />
                 <Input
@@ -112,6 +156,8 @@ const AddAddress = ({
                   name="city"
                   required
                   autoComplete="locality"
+                  error={fieldErrors.city}
+                  onChange={() => clearFieldError("city")}
                   data-testid="city-input"
                 />
               </div>
@@ -131,18 +177,19 @@ const AddAddress = ({
               <Input
                 label="Phone"
                 name="phone"
+                type="tel"
                 autoComplete="tel"
+                error={fieldErrors.phone}
+                hint="e.g. 0712 345 678"
+                onChange={() => clearFieldError("phone")}
                 data-testid="phone-input"
               />
             </div>
-            {formState.error && (
-              <div
-                className="mt-3 rounded-tile border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-danger"
-                data-testid="address-error"
-              >
-                {formState.error}
-              </div>
-            )}
+            <ErrorMessage
+              error={formState.error}
+              context="account"
+              data-testid="address-error"
+            />
           </Modal.Body>
           <Modal.Footer>
             <Button

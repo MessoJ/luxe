@@ -5,9 +5,11 @@ import {
   updateCustomerAddress,
 } from "@lib/data/customer"
 import useToggleState from "@lib/hooks/use-toggle-state"
+import { validateCustomerAddressForm } from "@lib/util/form-validation"
 import { PencilSquare as Edit, Trash } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import CountrySelect from "@modules/checkout/components/country-select"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import Input from "@modules/common/components/input"
 import Modal from "@modules/common/components/modal"
@@ -27,7 +29,18 @@ const EditAddress: React.FC<EditAddressProps> = ({
   isActive = false,
 }) => {
   const [removing, setRemoving] = useState(false)
+  const [removeError, setRemoveError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const { state, open, close: closeModal } = useToggleState(false)
+
+  const clearFieldError = (name: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev
+      const next = { ...prev }
+      delete next[name]
+      return next
+    })
+  }
 
   const [formState, formAction] = useActionState(
     async (
@@ -36,6 +49,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
     ) => {
       const result = await updateCustomerAddress(previousState, formData)
       if (result.success) {
+        setFieldErrors({})
         closeModal()
       }
       return result
@@ -44,12 +58,37 @@ const EditAddress: React.FC<EditAddressProps> = ({
   )
 
   const close = () => {
+    setFieldErrors({})
     closeModal()
+  }
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const errors = validateCustomerAddressForm(new FormData(event.currentTarget))
+    if (Object.keys(errors).length > 0) {
+      event.preventDefault()
+      setFieldErrors(errors)
+      const firstKey = Object.keys(errors)[0]
+      const target = firstKey
+        ? event.currentTarget.elements.namedItem(firstKey)
+        : null
+      if (target && "focus" in target && typeof target.focus === "function") {
+        target.focus()
+      }
+      return
+    }
+    setFieldErrors({})
   }
 
   const removeAddress = async () => {
     setRemoving(true)
-    await deleteCustomerAddress(address.id)
+    setRemoveError(null)
+    const result = await deleteCustomerAddress(address.id)
+    if (!result.success) {
+      setRemoveError(
+        result.error ||
+          "We couldn't remove that address right now. Please try again."
+      )
+    }
     setRemoving(false)
   }
 
@@ -108,31 +147,40 @@ const EditAddress: React.FC<EditAddressProps> = ({
             ) : null}
           </Text>
         </div>
-        <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
-          <button
-            type="button"
-            className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-elevated"
-            onClick={open}
-            data-testid="address-edit-button"
-          >
-            <Edit />
-            Edit
-          </button>
-          <button
-            type="button"
-            className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-red-200 hover:bg-red-50 hover:text-danger"
-            onClick={removeAddress}
-            data-testid="address-delete-button"
-          >
-            {removing ? <Spinner /> : <Trash />}
-            Remove
-          </button>
+        <div className="mt-4 space-y-2 border-t border-line pt-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink transition-colors hover:bg-elevated"
+              onClick={open}
+              data-testid="address-edit-button"
+            >
+              <Edit />
+              Edit
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-9 items-center gap-x-1.5 rounded-pill border border-line bg-surface px-3.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-danger/30 hover:bg-danger/5 hover:text-danger"
+              onClick={removeAddress}
+              disabled={removing}
+              data-testid="address-delete-button"
+            >
+              {removing ? <Spinner /> : <Trash />}
+              Remove
+            </button>
+          </div>
+          <ErrorMessage error={removeError} context="account" />
         </div>
       </div>
 
       <Modal isOpen={state} close={close} data-testid="edit-address-modal">
         <Modal.Title>Edit address</Modal.Title>
-        <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+        <form
+          action={formAction}
+          onSubmit={handleSubmit}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <input type="hidden" name="addressId" value={address.id} />
           <Modal.Body>
             <div className="grid grid-cols-1 gap-y-3">
@@ -143,6 +191,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   required
                   autoComplete="given-name"
                   defaultValue={address.first_name || undefined}
+                  error={fieldErrors.first_name}
+                  onChange={() => clearFieldError("first_name")}
                   data-testid="first-name-input"
                 />
                 <Input
@@ -151,6 +201,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   required
                   autoComplete="family-name"
                   defaultValue={address.last_name || undefined}
+                  error={fieldErrors.last_name}
+                  onChange={() => clearFieldError("last_name")}
                   data-testid="last-name-input"
                 />
               </div>
@@ -167,6 +219,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
                 required
                 autoComplete="address-line1"
                 defaultValue={address.address_1 || undefined}
+                error={fieldErrors.address_1}
+                onChange={() => clearFieldError("address_1")}
                 data-testid="address-1-input"
               />
               <Input
@@ -183,6 +237,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   required
                   autoComplete="postal-code"
                   defaultValue={address.postal_code || undefined}
+                  error={fieldErrors.postal_code}
+                  onChange={() => clearFieldError("postal_code")}
                   data-testid="postal-code-input"
                 />
                 <Input
@@ -191,6 +247,8 @@ const EditAddress: React.FC<EditAddressProps> = ({
                   required
                   autoComplete="locality"
                   defaultValue={address.city || undefined}
+                  error={fieldErrors.city}
+                  onChange={() => clearFieldError("city")}
                   data-testid="city-input"
                 />
               </div>
@@ -212,16 +270,16 @@ const EditAddress: React.FC<EditAddressProps> = ({
               <Input
                 label="Phone"
                 name="phone"
+                type="tel"
                 autoComplete="tel"
                 defaultValue={address.phone || undefined}
+                error={fieldErrors.phone}
+                hint="e.g. 0712 345 678"
+                onChange={() => clearFieldError("phone")}
                 data-testid="phone-input"
               />
             </div>
-            {formState.error && (
-              <div className="mt-3 rounded-tile border border-red-200 bg-red-50 px-3 py-2 text-[13px] text-danger">
-                {formState.error}
-              </div>
-            )}
+            <ErrorMessage error={formState.error} context="account" />
           </Modal.Body>
           <Modal.Footer>
             <Button

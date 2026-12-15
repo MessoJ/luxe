@@ -1,5 +1,6 @@
 import type { OrderShipment } from "@lib/data/orders"
 import type { HttpTypes } from "@medusajs/types"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import OrderTrackingMap from "./route-map"
 
 type OrderTrackingProps = {
@@ -32,9 +33,15 @@ const OrderTracking = ({ order, shipment, error }: OrderTrackingProps) => {
       </div>
 
       {error ? (
-        <p className="mt-2 text-[13px] text-danger" role="alert">
-          Tracking updates could not be loaded: {error}
-        </p>
+        <ErrorMessage
+          error={
+            error ||
+            "Tracking updates couldn't be loaded right now. Check back shortly or contact us with your order number."
+          }
+          context="order"
+          showSupportLink
+          className="mt-3"
+        />
       ) : (
         <>
           <OrderTrackingMap order={order} shipment={shipment} />

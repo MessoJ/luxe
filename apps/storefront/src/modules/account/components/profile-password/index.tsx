@@ -4,23 +4,24 @@ import React from "react"
 import Input from "@modules/common/components/input"
 import AccountInfo from "../account-info"
 import { HttpTypes } from "@medusajs/types"
-// TODO: Re-add toast notifications when Toaster component is implemented
 
 type MyInformationProps = {
   customer: HttpTypes.StoreCustomer
 }
 
 const ProfilePassword: React.FC<MyInformationProps> = ({ customer: _customer }) => {
-  const [successState, setSuccessState] = React.useState(false)
+  const [errorMessage, setErrorMessage] = React.useState<string | undefined>(
+    undefined
+  )
 
-  // TODO: Add support for password updates
   const updatePassword = async () => {
-    // TODO: Re-add toast notification when Toaster component is implemented
-    console.info("Password update is not implemented")
+    setErrorMessage(
+      "Password updates are handled via a verification link or our support team so your account stays secure. Nothing was changed."
+    )
   }
 
   const clearState = () => {
-    setSuccessState(false)
+    setErrorMessage(undefined)
   }
 
   return (
@@ -34,13 +35,13 @@ const ProfilePassword: React.FC<MyInformationProps> = ({ customer: _customer }) 
         currentInfo={
           <span>The password is not shown for security reasons</span>
         }
-        isSuccess={successState}
-        isError={false}
-        errorMessage={undefined}
+        isSuccess={false}
+        isError={Boolean(errorMessage)}
+        errorMessage={errorMessage}
         clearState={clearState}
         data-testid="account-password-editor"
       >
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             label="Old password"
             name="old_password"

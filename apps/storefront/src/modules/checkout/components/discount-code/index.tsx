@@ -11,6 +11,7 @@ import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import Trash from "@modules/common/icons/trash"
 import { formatCustomerError } from "@lib/util/checkout-error"
+import { validatePromoCode } from "@lib/util/form-validation"
 import { Tag } from "lucide-react"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
@@ -23,18 +24,24 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   const [isOpen, setIsOpen] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState("")
   const [verificationMessage, setVerificationMessage] = React.useState("")
+  const [verificationError, setVerificationError] = React.useState("")
   const [isSendingVerification, setIsSendingVerification] = React.useState(false)
 
   const { promotions = [] } = cart
   const sendGuestVerification = async () => {
     setVerificationMessage("")
+    setVerificationError("")
     setIsSendingVerification(true)
     try {
       await requestGuestEmailVerification()
       setVerificationMessage(`Verification link sent to ${cart.email}.`)
     } catch (error) {
-      setVerificationMessage(
-        error instanceof Error ? error.message : String(error)
+      setVerificationError(
+        formatCustomerError(
+          error,
+          "We couldn't send the verification link right now. Please try again in a moment.",
+          "account"
+        )
       )
     } finally {
       setIsSendingVerification(false)
@@ -42,38 +49,51 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   }
 
   const removePromotionCode = async (code: string) => {
+    setErrorMessage("")
     const validPromotions = promotions.filter(
       (promotion) => promotion.code !== code
     )
 
-    await applyPromotions(
-      validPromotions.filter((p) => p.code !== undefined).map((p) => p.code!)
-    )
+    try {
+      await applyPromotions(
+        validPromotions.filter((p) => p.code !== undefined).map((p) => p.code!)
+      )
+    } catch (e) {
+      setErrorMessage(
+        formatCustomerError(
+          e,
+          "We couldn't remove that promo code right now. Please try again.",
+          "promo"
+        )
+      )
+    }
   }
 
   const addPromotionCode = async (formData: FormData) => {
     setErrorMessage("")
 
     const code = formData.get("code")
-    if (!code) {
+    const codeText = typeof code === "string" ? code.trim() : ""
+    const codeValidationError = validatePromoCode(codeText)
+    if (codeValidationError) {
+      setErrorMessage(codeValidationError)
       return
     }
     const input = document.getElementById("promotion-input") as HTMLInputElement
     const codes = promotions
       .filter((p) => p.code !== undefined)
       .map((p) => p.code!)
-    codes.push(code.toString())
+    codes.push(codeText)
 
     try {
       await applyPromotions(codes)
+      if (input) {
+        input.value = ""
+      }
     } catch (e) {
       setErrorMessage(
-        formatCustomerError(e, "Could not apply that promotion code."),
+        formatCustomerError(e, undefined, "promo")
       )
-    }
-
-    if (input) {
-      input.value = ""
     }
   }
 
@@ -97,11 +117,19 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
             <div className="mt-3">
               <div className="flex w-full gap-x-2">
                 <Input
-                  className="h-11 flex-1 rounded-tile border border-line bg-surface px-4 text-[14px] text-ink"
+                  className={
+                    errorMessage
+                      ? "h-11 flex-1 rounded-tile border border-danger bg-surface px-4 text-[14px] text-ink focus:border-danger focus:ring-danger/20"
+                      : "h-11 flex-1 rounded-tile border border-line bg-surface px-4 text-[14px] text-ink"
+                  }
                   id="promotion-input"
                   name="code"
                   type="text"
                   placeholder="Enter code"
+                  aria-invalid={Boolean(errorMessage) || undefined}
+                  onChange={() => {
+                    if (errorMessage) setErrorMessage("")
+                  }}
                   autoFocus={false}
                   data-testid="discount-input"
                 />
@@ -116,6 +144,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
 
               <ErrorMessage
                 error={errorMessage}
+                context="promo"
                 data-testid="discount-error-message"
               />
               {!cart.customer_id && cart.email && (
@@ -133,8 +162,12 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                       ? "Sending verification link..."
                       : "Send email verification link"}
                   </button>
+                  <ErrorMessage
+                    error={verificationError}
+                    context="account"
+                  />
                   {verificationMessage && (
-                    <Text className="text-[13px] leading-[18px] text-ink-muted" role="status">
+                    <Text className="text-[13px] leading-[18px] text-success" role="status">
                       {verificationMessage}
                     </Text>
                   )}

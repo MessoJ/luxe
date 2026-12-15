@@ -1,11 +1,12 @@
 "use client"
 
 import type { HttpTypes } from "@medusajs/types"
-import { useActionState } from "react"
+import { useActionState, useState } from "react"
 import {
   createCustomerReturnRequest,
   type ReturnRequestState,
 } from "@lib/data/returns"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 
 type ReturnShippingOption = {
@@ -62,75 +63,106 @@ const OrderReturns = ({
     createCustomerReturnRequest,
     initialState,
   )
+  const [clientError, setClientError] = useState<string | null>(null)
   const items = (order.items ?? []).filter(
     (item) => getReturnableQuantity(item) > 0,
   )
   const hasHygieneSealedItems = items.some(isHygieneSealed)
   const eligible = isWithinWindow(deliveredAt)
 
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    const formData = new FormData(event.currentTarget)
+    const selectedItems = formData.getAll("item_id")
+    if (selectedItems.length === 0) {
+      event.preventDefault()
+      setClientError("Select at least one item you would like to return.")
+      return
+    }
+    setClientError(null)
+  }
+
   return (
     <section
-      className="rounded-lg border border-ui-border-base bg-white p-4"
+      className="rounded-card border border-line bg-canvas p-5"
       aria-labelledby="order-returns-heading"
       data-testid="order-returns"
     >
-      <h2 id="order-returns-heading" className="text-lg-semi">
+      <h2
+        id="order-returns-heading"
+        className="font-serif text-[20px] font-normal leading-7 text-ink"
+      >
         Request a return
       </h2>
       {error ? (
-        <p className="mt-2 text-sm text-ui-fg-error" role="alert">
-          Return information could not be loaded: {error}
-        </p>
+        <ErrorMessage
+          error={error}
+          context="order"
+          showSupportLink
+          className="mt-3"
+        />
       ) : !eligible ? (
-        <p className="mt-2 text-sm text-ui-fg-subtle">
+        <p className="mt-2 text-[13px] leading-[19px] text-ink-muted">
           Return requests are available within 14 days of confirmed delivery.
         </p>
       ) : state.success ? (
-        <p className="mt-2 text-sm text-ui-fg-base" role="status">
+        <p
+          className="mt-3 rounded-tile border border-success/30 bg-success-soft/60 px-3.5 py-2.5 text-[13px] text-ink"
+          role="status"
+        >
           Your return request was sent for review. Reference: {state.returnId}
         </p>
       ) : items.length === 0 ? (
-        <p className="mt-2 text-sm text-ui-fg-subtle">
+        <p className="mt-2 text-[13px] leading-[19px] text-ink-muted">
           There are no fulfilled items available to return on this order.
         </p>
       ) : options.length === 0 ? (
-        <p className="mt-2 text-sm text-ui-fg-subtle">
+        <p className="mt-2 text-[13px] leading-[19px] text-ink-muted">
           Return shipping is not configured for this order yet. Please contact
           support to request a return.
         </p>
       ) : (
-        <form action={formAction} className="mt-4 flex flex-col gap-4">
+        <form
+          action={formAction}
+          onSubmit={handleSubmit}
+          className="mt-4 flex flex-col gap-4"
+        >
           <input type="hidden" name="order_id" value={order.id} />
           <fieldset className="flex flex-col gap-3">
-            <legend className="text-sm font-medium">Items to return</legend>
+            <legend className="text-[13px] font-semibold text-ink">
+              Items to return
+            </legend>
             {items.map((item) => {
               const quantity = getReturnableQuantity(item)
               const hygieneSealed = isHygieneSealed(item)
 
               return (
                 <div
-                  className="flex flex-col gap-2 rounded border border-ui-border-base p-3"
+                  className="flex flex-col gap-2 rounded-tile border border-line bg-surface p-3.5"
                   key={item.id}
                 >
-                  <label className="flex items-start gap-2 text-sm">
+                  <label className="flex items-start gap-2.5 text-[14px] text-ink">
                     <input
                       type="checkbox"
                       name="item_id"
                       value={item.id}
+                      onChange={() => {
+                        if (clientError) setClientError(null)
+                      }}
                       aria-label={`Return ${item.product_title}`}
+                      className="mt-1"
                     />
                     <span>
                       {item.product_title}
                       {item.variant_title ? ` - ${item.variant_title}` : ""}
-                      <span className="block text-xs text-ui-fg-subtle">
+                      <span className="block text-[12px] text-ink-muted">
                         Up to {quantity} available
                       </span>
                     </span>
                   </label>
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex items-center gap-2 text-[13px] text-ink-muted">
                     Quantity
                     <input
-                      className="w-20 rounded border border-ui-border-base px-2 py-1"
+                      className="w-20 rounded-tile border border-line bg-canvas px-2.5 py-1 text-ink"
                       type="number"
                       min={1}
                       max={quantity}
@@ -140,7 +172,7 @@ const OrderReturns = ({
                     />
                   </label>
                   {hygieneSealed && (
-                    <span className="text-xs text-ui-fg-subtle">
+                    <span className="text-[12px] text-ink-muted">
                       This product must be returned with its hygiene seal
                       intact.
                     </span>
@@ -150,13 +182,13 @@ const OrderReturns = ({
             })}
           </fieldset>
 
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-[13px] text-ink">
             <input type="checkbox" name="condition_attested" value="yes" required />
             I confirm selected items are unused and their labels are attached.
           </label>
 
           {hasHygieneSealedItems && (
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-center gap-2 text-[13px] text-ink">
               <input
                 type="checkbox"
                 name="hygiene_seal_attested"
@@ -167,11 +199,11 @@ const OrderReturns = ({
             </label>
           )}
 
-          <label className="flex flex-col gap-1 text-sm">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">
             Return shipping method
             <select
               name="return_shipping_option_id"
-              className="rounded border border-ui-border-base bg-white px-3 py-2"
+              className="h-11 rounded-tile border border-line bg-surface px-3 text-[14px] text-ink focus:border-ink focus:outline-none focus:ring-2 focus:ring-ink/20"
               required
               defaultValue=""
             >
@@ -192,16 +224,16 @@ const OrderReturns = ({
             </select>
           </label>
 
-          {state.error && (
-            <p className="text-sm text-ui-fg-error" role="alert">
-              {state.error}
-            </p>
-          )}
-          <p className="text-xs text-ui-fg-subtle">
+          <ErrorMessage
+            error={clientError ?? state.error}
+            context="order"
+            showSupportLink={Boolean(state.error)}
+          />
+          <p className="text-[12px] leading-4 text-ink-muted">
             The team will inspect the returned items before receiving them.
             Refunds are issued to the original payment method after inspection.
           </p>
-          <SubmitButton variant="primary" size="small" className="w-fit">
+          <SubmitButton variant="primary" size="small" className="w-fit rounded-pill">
             Submit return request
           </SubmitButton>
         </form>

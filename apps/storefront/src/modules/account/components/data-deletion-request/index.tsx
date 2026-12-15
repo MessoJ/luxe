@@ -4,6 +4,7 @@ import {
   requestCustomerDataDeletion,
   type CustomerDataDeletionRequest,
 } from "@lib/data/customer"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { useActionState } from "react"
 
 type DataDeletionRequestProps = {
@@ -57,13 +58,9 @@ export default function DataDeletionRequest({
           </button>
         </form>
       )}
-      {state.error && (
-        <p role="alert" className="text-[13px] text-danger">
-          {state.error}
-        </p>
-      )}
+      <ErrorMessage error={state.error} context="account" showSupportLink />
       {state.request && (
-        <p role="status" className="text-[13px] text-ink-muted">
+        <p role="status" className="text-[13px] text-success">
           Your request has been sent for review.
         </p>
       )}

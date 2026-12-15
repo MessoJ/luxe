@@ -57,7 +57,9 @@ const Shipping: React.FC<ShippingProps> = ({
     key: string
     message: string
   } | null>(null)
+  const [priceRetryTick, setPriceRetryTick] = useState(0)
   const [formError, setFormError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [shippingMethodId, setShippingMethodId] = useState(
     cart.shipping_methods?.at(-1)?.shipping_option_id ?? ""
   )
@@ -143,7 +145,7 @@ const Shipping: React.FC<ShippingProps> = ({
     return () => {
       active = false
     }
-  }, [cart.id, pricingKey, shippingMethods])
+  }, [cart.id, priceRetryTick, pricingKey, shippingMethods])
 
   const handleEdit = () => {
     router.push(pathname + "?step=delivery", { scroll: false })
@@ -151,17 +153,20 @@ const Shipping: React.FC<ShippingProps> = ({
 
   const handleChooseShippingMethod = (id: string) => {
     setFormError(null)
+    setFieldErrors({})
     setShippingMethodId(id)
   }
 
   const handleSubmit = async () => {
     if (!selectedOption || !shippingMethodId || !selectedMethodKind) {
-      setFormError("Select an available delivery method.")
+      setFormError("Select an available delivery method to continue.")
       return
     }
 
     if (selectedMethodKind === "mtaani" && pickupAgent.trim().length < 2) {
-      setFormError("Enter a valid Pick-Up Mtaani agent")
+      const msg = "Enter the Pick-Up Mtaani agent or pickup point name."
+      setFieldErrors({ pickup_agent: msg })
+      setFormError(msg)
       return
     }
 
@@ -169,10 +174,13 @@ const Shipping: React.FC<ShippingProps> = ({
       selectedMethodKind === "fargo" &&
       fargoTownAndBranch.trim().length < 3
     ) {
-      setFormError("Enter the town and nearest Fargo branch or street address")
+      const msg = "Enter your town and nearest Fargo branch or street address."
+      setFieldErrors({ fargo_town_and_branch: msg })
+      setFormError(msg)
       return
     }
 
+    setFieldErrors({})
     setFormError(null)
     setIsLoading(true)
     try {
@@ -202,7 +210,8 @@ const Shipping: React.FC<ShippingProps> = ({
       setFormError(
         formatCustomerError(
           cause,
-          "Could not save delivery details. Please try again."
+          "We couldn't save your delivery details. Your address is saved — please try again.",
+          "checkout"
         )
       )
     } finally {
@@ -339,7 +348,12 @@ const Shipping: React.FC<ShippingProps> = ({
                 label="Pickup point or agent"
                 name="pickup_agent"
                 value={pickupAgent}
-                onChange={(event) => setPickupAgent(event.target.value)}
+                onChange={(event) => {
+                  setPickupAgent(event.target.value)
+                  setFieldErrors({})
+                  setFormError(null)
+                }}
+                error={fieldErrors.pickup_agent}
                 required
                 data-testid="pickup-agent-input"
               />
@@ -351,9 +365,12 @@ const Shipping: React.FC<ShippingProps> = ({
                 label="Town and nearest branch"
                 name="fargo_town_and_branch"
                 value={fargoTownAndBranch}
-                onChange={(event) =>
+                onChange={(event) => {
                   setFargoTownAndBranch(event.target.value)
-                }
+                  setFieldErrors({})
+                  setFormError(null)
+                }}
+                error={fieldErrors.fargo_town_and_branch}
                 required
                 data-testid="fargo-delivery-details-input"
               />
@@ -374,6 +391,21 @@ const Shipping: React.FC<ShippingProps> = ({
           <div className="mt-6">
             <ErrorMessage
               error={error}
+              context="checkout"
+              actionLabel={
+                !formError && priceError?.key === pricingKey
+                  ? "Try again"
+                  : undefined
+              }
+              onAction={
+                !formError && priceError?.key === pricingKey
+                  ? () => {
+                      setPriceError(null)
+                      setPriceState(null)
+                      setPriceRetryTick((tick) => tick + 1)
+                    }
+                  : undefined
+              }
               data-testid="delivery-option-error-message"
             />
             <Button

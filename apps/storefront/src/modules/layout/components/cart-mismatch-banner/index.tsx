@@ -1,54 +1,76 @@
 "use client"
 
 import { transferCart } from "@lib/data/customer"
-import { ExclamationCircleSolid } from "@medusajs/icons"
+import { formatCustomerError } from "@lib/util/checkout-error"
+import { AlertCircle } from "lucide-react"
 import { StoreCart, StoreCustomer } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import { useState } from "react"
+
 function CartMismatchBanner(props: {
   customer: StoreCustomer
   cart: StoreCart
 }) {
   const { customer, cart } = props
   const [isPending, setIsPending] = useState(false)
-  const [actionText, setActionText] = useState("Run transfer again")
+  const [actionText, setActionText] = useState("Try linking again")
+  const [transferError, setTransferError] = useState<string | null>(null)
 
   if (!customer || !!cart.customer_id) {
-    return
+    return null
   }
 
   const handleSubmit = async () => {
     try {
+      setTransferError(null)
       setIsPending(true)
-      setActionText("Transferring..")
+      setActionText("Linking bag…")
 
       await transferCart()
-    } catch {
-      setActionText("Run transfer again")
+    } catch (error) {
+      setTransferError(
+        formatCustomerError(
+          error,
+          "We couldn't link your guest bag just yet. Your items are safe — try again in a moment.",
+          "cart"
+        )
+      )
+      setActionText("Try linking again")
       setIsPending(false)
     }
   }
 
   return (
-    <div className="flex items-center justify-center small:p-4 p-2 text-center bg-orange-300 small:gap-2 gap-1 text-sm mt-2 text-orange-800">
-      <div className="flex flex-col small:flex-row small:gap-2 gap-1 items-center">
-        <span className="flex items-center gap-1">
-          <ExclamationCircleSolid className="inline" />
-          Something went wrong when we tried to transfer your cart
+    <div
+      role="status"
+      className="mx-auto mt-3 flex max-w-4xl flex-col items-center justify-center gap-1 rounded-tile border border-warning/30 bg-surface px-4 py-2.5 text-center text-[13px] leading-[19px] text-ink shadow-card"
+    >
+      <div className="flex flex-col items-center gap-1.5 sm:flex-row sm:gap-2.5">
+        <span className="flex items-center gap-1.5 font-medium">
+          <AlertCircle size={15} aria-hidden="true" className="shrink-0 text-warning" />
+          We couldn&apos;t link your guest bag to your account yet. Your items
+          are saved.
         </span>
 
-        <span>·</span>
+        <span aria-hidden="true" className="hidden sm:inline text-ink-muted">
+          ·
+        </span>
 
         <Button
           variant="transparent"
-          className="hover:bg-transparent active:bg-transparent focus:bg-transparent disabled:text-orange-500 text-orange-950 p-0 bg-transparent"
-          size="medium"
+          className="h-auto bg-transparent p-0 text-[13px] font-semibold text-ink underline underline-offset-4 hover:bg-transparent hover:opacity-80 active:bg-transparent focus:bg-transparent disabled:opacity-50"
+          size="small"
           disabled={isPending}
           onClick={handleSubmit}
         >
           {actionText}
         </Button>
       </div>
+      {transferError ? (
+        <p role="alert" className="text-[12px] text-danger">
+          {transferError}
+        </p>
+      ) : null}
     </div>
   )
 }

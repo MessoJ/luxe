@@ -7,6 +7,7 @@ import {
   LUXE_PAYSTACK_PROVIDER_ID,
 } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { formatCustomerError } from "@lib/util/checkout-error"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import PaymentContainer, {
   StripePaymentContainer,
@@ -113,7 +114,7 @@ const Payment = ({
         router.refresh()
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(formatCustomerError(err, undefined, "payment"))
     } finally {
       setIsLoading(false)
     }
@@ -200,6 +201,8 @@ const Payment = ({
 
           <ErrorMessage
             error={error}
+            context="payment"
+            showSupportLink={Boolean(error)}
             data-testid="payment-method-error-message"
           />
 
