@@ -11,7 +11,7 @@ import CartMismatchBanner from "@modules/layout/components/cart-mismatch-banner"
 import Footer from "@modules/layout/templates/footer"
 import Nav from "@modules/layout/templates/nav"
 import CookieConsentManager from "@modules/marketing/components/cookie-consent-manager"
-import AiStylistDrawer from "@modules/ai-chat/components/ai-stylist-drawer"
+import AiStylistLauncher from "@modules/ai-chat/components/ai-stylist-launcher"
 import WhatsAppFloatingButton from "@modules/layout/components/whatsapp-floating-button"
 import FreeShippingPriceNudge from "@modules/shipping/components/free-shipping-price-nudge"
 
@@ -49,7 +49,7 @@ export default async function PageLayout(props: { children: React.ReactNode }) {
         />
       )}
       <div className="dock-content">{props.children}</div>
-      <AiStylistDrawer
+      <AiStylistLauncher
         initialBagCount={
           cart?.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0
         }

@@ -88,18 +88,20 @@ export default function AiStylistDrawer({
   initialBagSubtotalKes = 0,
   initialBagItems = [],
   initialCustomer,
+  initialOpen = false,
 }: {
   initialBagCount?: number
   initialBagSubtotalKes?: number
   initialBagItems?: AiBagItem[]
   initialCustomer?: AiCustomerDefaults
+  initialOpen?: boolean
 }) {
   const { countryCode } = useParams() as { countryCode?: string }
   const localeCountry = countryCode || "ke"
   const router = useRouter()
   const shouldReduceMotion = useReducedMotion()
 
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(initialOpen)
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES)
   const [inputValue, setInputValue] = useState("")
   const [sending, setSending] = useState(false)

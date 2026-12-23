@@ -671,11 +671,13 @@ export default function PhotorealisticFitPreview({
                 transform: `scale(${opticalZoom.scale}) translate3d(0, ${opticalZoom.translateYPercent}%, 0)`,
               }}
             >
-              {primaryImageUrl ? (
+              {primaryImageUrl && isNearViewport ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={primaryImageUrl}
                   alt={activeImageAlt}
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   className={`size-full object-cover ${
                     isTurntable ? "object-center" : "object-top"
@@ -683,16 +685,18 @@ export default function PhotorealisticFitPreview({
                 />
               ) : (
                 <div className="flex size-full items-center justify-center p-4 text-center text-[12px] text-[#CFC3B8]">
-                  Studio photo unavailable
+                  {primaryImageUrl ? "Loading fit preview…" : "Studio photo unavailable"}
                 </div>
               )}
 
-              {crossfadeNextUrl ? (
+              {crossfadeNextUrl && isNearViewport ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={crossfadeNextUrl}
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   draggable={false}
                   style={{ opacity: crossAlpha }}
                   className="pointer-events-none absolute inset-0 size-full object-cover object-center"

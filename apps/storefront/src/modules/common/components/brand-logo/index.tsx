@@ -17,26 +17,26 @@ const ASSET_MAP: Record<
 > = {
   horizontal: {
     light: {
-      src: "/brand/logo-horizontal-light.png",
-      width: 948,
-      height: 138,
+      src: "/brand/logo-horizontal-light.webp",
+      width: 320,
+      height: 47,
     },
     dark: {
-      src: "/brand/logo-horizontal-dark.png",
-      width: 948,
-      height: 138,
+      src: "/brand/logo-horizontal-dark.webp",
+      width: 320,
+      height: 47,
     },
   },
   stacked: {
     light: {
-      src: "/brand/logo-stacked-light.png",
-      width: 667,
-      height: 357,
+      src: "/brand/logo-stacked-light.webp",
+      width: 280,
+      height: 150,
     },
     dark: {
-      src: "/brand/logo-stacked-dark.png",
-      width: 667,
-      height: 357,
+      src: "/brand/logo-stacked-dark.webp",
+      width: 280,
+      height: 150,
     },
   },
 }
@@ -56,7 +56,7 @@ const BrandLogo = ({
       width={asset.width}
       height={asset.height}
       alt={alt}
-      decoding={priority ? "sync" : "async"}
+      decoding="async"
       loading={priority ? "eager" : "lazy"}
       className={`block select-none object-contain ${className}`.trim()}
     />

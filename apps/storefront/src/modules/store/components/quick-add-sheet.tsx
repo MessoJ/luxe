@@ -22,12 +22,22 @@ import {
   resolveProductGarment3d,
   toFitPreviewCategory,
 } from "@lib/3d/garment-config"
+import dynamic from "next/dynamic"
 import CartSheet from "@modules/cart/components/cart-sheet"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 import { Button } from "@modules/common/components/ui"
-import PhotorealisticFitPreview from "@modules/products/components/photorealistic-fit-preview"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
+
+const PhotorealisticFitPreview = dynamic(
+  () => import("@modules/products/components/photorealistic-fit-preview"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="aspect-[4/5] max-h-[132px] w-[100px] animate-pulse rounded-tile bg-[#19120F]" />
+    ),
+  }
+)
 
 export type QuickAddSheetProps = {
   countryCode: string

@@ -20,9 +20,19 @@ import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button, Heading } from "@modules/common/components/ui"
 import StoreMediaImage from "@modules/common/components/store-media-image"
+import dynamic from "next/dynamic"
 import CartSheet from "@modules/cart/components/cart-sheet"
-import PhotorealisticFitPreview from "@modules/products/components/photorealistic-fit-preview"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
+
+const PhotorealisticFitPreview = dynamic(
+  () => import("@modules/products/components/photorealistic-fit-preview"),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="aspect-[4/5] w-full animate-pulse rounded-tile border border-white/10 bg-[#19120F] lg:max-h-[304px] lg:max-w-[244px]" />
+    ),
+  }
+)
 import {
   extractProductCarouselImages,
   inferBodySizeFromSelections,
