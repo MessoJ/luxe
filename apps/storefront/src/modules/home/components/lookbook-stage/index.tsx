@@ -831,6 +831,7 @@ function ProgressiveLookPieces({
 
                     <div
                       aria-hidden={isFolded || undefined}
+                      inert={isFolded || undefined}
                       className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
                         isFolded
                           ? "pointer-events-none grid-rows-[0fr] opacity-0"

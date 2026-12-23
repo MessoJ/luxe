@@ -53,7 +53,7 @@ export default function CategoryProductRows({
               <LocalizedClientLink
                 href={`/categories/${row.handle}`}
                 prefetch={false}
-                className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-medium text-[#E5C29F] transition-colors hover:text-[#F7EFE6]"
+                className="inline-flex min-h-11 shrink-0 items-center gap-1.5 px-1 text-[13px] font-medium text-[#E5C29F] transition-colors hover:text-[#F7EFE6]"
               >
                 <span>Shop {row.name}</span>
                 <ArrowRight size={14} aria-hidden="true" />
