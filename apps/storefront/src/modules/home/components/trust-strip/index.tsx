@@ -28,6 +28,10 @@ export default function TrustStrip() {
     <section
       aria-label="Store guarantees"
       className="border-t border-white/10 bg-[#140E0C] px-4 py-8 text-[#F7EFE6] md:px-10 md:py-10"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 200px",
+      }}
     >
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {items.map(({ Icon, title, subtitle }) => (

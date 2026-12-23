@@ -25,7 +25,13 @@ export default function CollectionShowcase({
   }
 
   return (
-    <section className="border-t border-white/10 bg-[#140E0C] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20">
+    <section
+      className="border-t border-white/10 bg-[#140E0C] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 520px",
+      }}
+    >
       <div className="mx-auto max-w-[1280px]">
         <div className="mb-8 flex flex-col justify-between gap-4 md:mb-10 md:flex-row md:items-end">
           <div>

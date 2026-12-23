@@ -5,9 +5,14 @@ import { getProductPrice } from "@lib/util/get-product-price"
 import { getStoreMediaMetadataForUrl } from "@lib/util/store-media-metadata"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import StoreMediaImage from "@modules/common/components/store-media-image"
-import QuickAddSheet from "@modules/store/components/quick-add-sheet"
+import dynamic from "next/dynamic"
 import { ArrowRight, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import { useState } from "react"
+
+const QuickAddSheet = dynamic(
+  () => import("@modules/store/components/quick-add-sheet"),
+  { ssr: false }
+)
 
 export default function NewArrivalsSection({
   countryCode,
@@ -31,7 +36,13 @@ export default function NewArrivalsSection({
   const visibleProducts = products.slice(offset, offset + 4)
 
   return (
-    <section className="border-t border-white/10 bg-[#100B09] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20">
+    <section
+      className="border-t border-white/10 bg-[#100B09] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 620px",
+      }}
+    >
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
         <div className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-card border border-white/10 bg-[#1B130F] p-6 md:p-8 lg:col-span-5">
           {editorialImageUrl ? (

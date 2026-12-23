@@ -5,9 +5,14 @@ import { getProductPrice } from "@lib/util/get-product-price"
 import { getStoreMediaMetadataForUrl } from "@lib/util/store-media-metadata"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import StoreMediaImage from "@modules/common/components/store-media-image"
-import QuickAddSheet from "@modules/store/components/quick-add-sheet"
+import dynamic from "next/dynamic"
 import { ArrowRight, Plus } from "lucide-react"
 import { useState } from "react"
+
+const QuickAddSheet = dynamic(
+  () => import("@modules/store/components/quick-add-sheet"),
+  { ssr: false }
+)
 
 export type CategoryRow = {
   id: string
@@ -31,7 +36,13 @@ export default function CategoryProductRows({
   }
 
   return (
-    <section className="border-t border-white/10 bg-[#120D0B] px-4 py-12 text-[#F7EFE6] md:px-10 md:py-16">
+    <section
+      className="border-t border-white/10 bg-[#120D0B] px-4 py-12 text-[#F7EFE6] md:px-10 md:py-16"
+      style={{
+        contentVisibility: "auto",
+        containIntrinsicSize: "auto 1400px",
+      }}
+    >
       <div className="mx-auto max-w-[1280px] space-y-12">
         {rows.map((row) => (
           <div key={row.id}>

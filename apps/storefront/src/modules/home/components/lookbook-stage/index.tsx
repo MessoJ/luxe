@@ -21,8 +21,11 @@ import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button, Heading } from "@modules/common/components/ui"
 import StoreMediaImage from "@modules/common/components/store-media-image"
 import dynamic from "next/dynamic"
-import CartSheet from "@modules/cart/components/cart-sheet"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
+
+const CartSheet = dynamic(() => import("@modules/cart/components/cart-sheet"), {
+  ssr: false,
+})
 
 const PhotorealisticFitPreview = dynamic(
   () => import("@modules/products/components/photorealistic-fit-preview"),
@@ -52,7 +55,6 @@ import {
   ShoppingBag,
 } from "lucide-react"
 import useEmblaCarousel from "embla-carousel-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useParams } from "next/navigation"
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 
@@ -381,7 +383,7 @@ function ProgressiveLookPieces({
   activeColor,
   selections,
   foldedByItemId,
-  reducedMotion,
+  reducedMotion: _reducedMotion,
   show3dTryOn = true,
   skinTone = "warm-brown",
   previewFocusMode,
@@ -827,47 +829,34 @@ function ProgressiveLookPieces({
                       </div>
                     </div>
 
-                    <AnimatePresence initial={false}>
-                      {!isFolded ? (
-                        <motion.div
-                          key={`body-${item.id}`}
-                          initial={
-                            reducedMotion
-                              ? false
-                              : { height: 0, opacity: 0 }
-                          }
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={
-                            reducedMotion
-                              ? { opacity: 0 }
-                              : { height: 0, opacity: 0 }
-                          }
-                          transition={{
-                            duration: reducedMotion ? 0 : 0.28,
-                            ease: [0.22, 1, 0.36, 1],
-                          }}
-                          className="overflow-hidden"
-                        >
-                          <div className="mt-3 border-t border-[#E6E3DE] pt-3">
-                            <VariantPicker
-                              itemId={item.id}
-                              product={item.product}
-                              selections={selectedOptions}
-                              mode="all"
-                              onChange={(optionId, value) =>
-                                onOptionChange(item.id, optionId, value)
-                              }
-                            />
+                    <div
+                      aria-hidden={isFolded || undefined}
+                      className={`grid transition-[grid-template-rows,opacity] duration-[280ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+                        isFolded
+                          ? "pointer-events-none grid-rows-[0fr] opacity-0"
+                          : "grid-rows-[1fr] opacity-100"
+                      }`}
+                    >
+                      <div className="overflow-hidden">
+                        <div className="mt-3 border-t border-[#E6E3DE] pt-3">
+                          <VariantPicker
+                            itemId={item.id}
+                            product={item.product}
+                            selections={selectedOptions}
+                            mode="all"
+                            onChange={(optionId, value) =>
+                              onOptionChange(item.id, optionId, value)
+                            }
+                          />
 
-                            {message ? (
-                              <p className="mt-2.5 text-[12px] leading-[16px] text-[#6B6B6B]">
-                                {message}
-                              </p>
-                            ) : null}
-                          </div>
-                        </motion.div>
-                      ) : null}
-                    </AnimatePresence>
+                          {message ? (
+                            <p className="mt-2.5 text-[12px] leading-[16px] text-[#6B6B6B]">
+                              {message}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
                   </section>
                 )
               })}
@@ -902,7 +891,15 @@ function ProgressiveLookPieces({
   )
 }
 
-const emptySubscribe = () => () => {}
+const subscribeReducedMotion = (callback: () => void) => {
+  if (typeof window === "undefined") return () => {}
+  const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
+  mq.addEventListener("change", callback)
+  return () => mq.removeEventListener("change", callback)
+}
+const getReducedMotionSnapshot = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches
 
 export default function LookbookStage({
   looks,
@@ -912,13 +909,11 @@ export default function LookbookStage({
   settings: StorefrontSettings
 }) {
   const countryCode = useParams().countryCode as string
-  const reducedMotionPreference = useReducedMotion()
-  const hasMounted = useSyncExternalStore(
-    emptySubscribe,
-    () => true,
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
     () => false
   )
-  const reducedMotion = hasMounted ? Boolean(reducedMotionPreference) : false
   const carouselOptions = useMemo(
     () => ({ align: "center" as const, loop: looks.length > 1 }),
     [looks.length]

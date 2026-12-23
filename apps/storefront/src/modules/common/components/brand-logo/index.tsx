@@ -18,13 +18,13 @@ const ASSET_MAP: Record<
   horizontal: {
     light: {
       src: "/brand/logo-horizontal-light.webp",
-      width: 320,
-      height: 47,
+      width: 260,
+      height: 38,
     },
     dark: {
       src: "/brand/logo-horizontal-dark.webp",
-      width: 320,
-      height: 47,
+      width: 260,
+      height: 38,
     },
   },
   stacked: {

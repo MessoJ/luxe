@@ -64,5 +64,12 @@
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3"
   },
+  "browserslist": [
+    "Chrome >= 92",
+    "Safari >= 15",
+    "iOS >= 15",
+    "Firefox >= 90",
+    "Edge >= 92"
+  ],
   "packageManager": "pnpm@12.14.0"
 }
