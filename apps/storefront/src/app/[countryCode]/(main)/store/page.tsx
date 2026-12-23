@@ -9,8 +9,29 @@ import CatalogExperience from "@modules/store/components/catalog-experience"
 import CatalogGrid from "@modules/store/components/catalog-grid"
 
 export const metadata: Metadata = {
-  title: "Shop",
-  description: "Explore lingerie and apparel from Luxe & Lace.",
+  title: "Shop All Intimates & Essentials",
+  description:
+    "Browse seamless bras, scalloped lace sets, breathable panties, thongs, and satin sleepwear with discreet Kenya-wide delivery.",
+  openGraph: {
+    title: "Shop All Intimates & Essentials | Luxe & Lace",
+    description:
+      "Browse seamless bras, scalloped lace sets, breathable panties, thongs, and satin sleepwear with discreet Kenya-wide delivery.",
+    images: [
+      {
+        url: "/opengraph-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Luxe & Lace — Shop All Intimates & Essentials",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Shop All Intimates & Essentials | Luxe & Lace",
+    description:
+      "Browse seamless bras, scalloped lace sets, breathable panties, thongs, and satin sleepwear with discreet Kenya-wide delivery.",
+    images: ["/twitter-image.jpg"],
+  },
 }
 
 export default async function StorePage(props: {

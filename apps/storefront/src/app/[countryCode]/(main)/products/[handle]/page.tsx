@@ -40,7 +40,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const description = product.description || product.title
 
   return {
-    title: `${product.title} | ${STORE_NAME}`,
+    title: { absolute: `${product.title} | ${STORE_NAME}` },
     description,
     alternates: {
       canonical: productUrl,
@@ -53,10 +53,26 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       types: { "text/markdown": `${productUrl}.md` },
     },
     openGraph: {
+      siteName: STORE_NAME,
       title: `${product.title} | ${STORE_NAME}`,
       description,
       url: productUrl,
-      images: product.thumbnail ? [product.thumbnail] : [],
+      images: [
+        product.thumbnail
+          ? { url: product.thumbnail, alt: product.title }
+          : {
+              url: `${origin}/opengraph-image.jpg`,
+              width: 1200,
+              height: 630,
+              alt: `${product.title} — ${STORE_NAME}`,
+            },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.title} | ${STORE_NAME}`,
+      description,
+      images: [product.thumbnail || `${origin}/twitter-image.jpg`],
     },
   }
 }

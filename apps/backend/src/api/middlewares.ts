@@ -19,6 +19,222 @@ import {
 import { LUXE_DARAJA_PROVIDER_ID } from "../modules/luxe-daraja/constants";
 import { authorizeLuxeAdminRequest } from "../modules/luxe-admin-access/authorization";
 
+const ADMIN_PAGE_TITLE = "Luxe &amp; Lace — Admin Console";
+const ADMIN_PAGE_DESCRIPTION =
+  "Store Command Centre for Luxe &amp; Lace. Manage orders, catalog, lookbook styling, Kenya fulfillment, WhatsApp alerts &amp; Luxe AI operations.";
+
+function renderBackendLandingHtml(req: MedusaRequest): string {
+  const host = (req.headers["x-forwarded-host"] ?? req.headers.host ?? "")
+    .toString()
+    .split(",")[0]
+    .trim();
+  const proto =
+    (req.headers["x-forwarded-proto"] ?? "https")
+      .toString()
+      .split(",")[0]
+      .trim() || "https";
+  const configured = process.env.BACKEND_URL?.replace(/\/+$/, "");
+  const origin =
+    configured ||
+    (host ? `${proto}://${host}` : "https://luxe-backend-messos-projects.vercel.app");
+  const storefrontUrl = (
+    process.env.STOREFRONT_URL || "https://luxe.cift.systems"
+  ).replace(/\/+$/, "");
+  const ogImage = `${origin}/brand/og-admin`;
+  const favicon = `${origin}/brand/favicon`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${ADMIN_PAGE_TITLE}</title>
+  <meta name="description" content="${ADMIN_PAGE_DESCRIPTION}" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0D0A09" />
+  <link rel="icon" type="image/png" href="${favicon}" />
+  <link rel="apple-touch-icon" href="${favicon}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Luxe &amp; Lace Admin" />
+  <meta property="og:title" content="${ADMIN_PAGE_TITLE}" />
+  <meta property="og:description" content="${ADMIN_PAGE_DESCRIPTION}" />
+  <meta property="og:url" content="${origin}/" />
+  <meta property="og:image" content="${ogImage}" />
+  <meta property="og:image:secure_url" content="${ogImage}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Luxe &amp; Lace — Store Command Centre" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${ADMIN_PAGE_TITLE}" />
+  <meta name="twitter:description" content="${ADMIN_PAGE_DESCRIPTION}" />
+  <meta name="twitter:image" content="${ogImage}" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(700px 420px at 20% 15%, rgba(229, 194, 159, 0.12), transparent 62%),
+        radial-gradient(520px 360px at 85% 90%, rgba(225, 29, 72, 0.08), transparent 60%),
+        #0D0A09;
+      color: #FAF6F1;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      padding: 40px 36px;
+      border-radius: 22px;
+      border: 1px solid rgba(247, 245, 242, 0.12);
+      background: rgba(20, 15, 13, 0.88);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      font-size: 13px;
+      text-transform: uppercase;
+    }
+    .brand img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid rgba(247, 245, 242, 0.14);
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(229, 194, 159, 0.28);
+      color: #E5C29F;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #1F9D55;
+      box-shadow: 0 0 8px rgba(31, 157, 85, 0.7);
+    }
+    h1 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 400;
+      font-size: 38px;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      margin-bottom: 12px;
+    }
+    h1 em {
+      font-style: italic;
+      color: #E5C29F;
+    }
+    p {
+      font-size: 15px;
+      line-height: 1.55;
+      color: rgba(247, 245, 242, 0.74);
+      margin-bottom: 28px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .btn-primary, .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 22px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 150ms ease, background 150ms ease;
+    }
+    .btn-primary {
+      background: #FAF6F1;
+      color: #120D0B;
+    }
+    .btn-primary:hover { opacity: 0.9; }
+    .btn-secondary {
+      border: 1px solid rgba(247, 245, 242, 0.2);
+      color: #FAF6F1;
+      background: transparent;
+    }
+    .btn-secondary:hover { background: rgba(247, 245, 242, 0.06); }
+    .foot {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid rgba(247, 245, 242, 0.09);
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(247, 245, 242, 0.48);
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="top">
+      <span class="brand">
+        <img src="${favicon}" alt="" width="30" height="30" />
+        Luxe &amp; Lace
+      </span>
+      <span class="badge"><span class="dot"></span>Online</span>
+    </div>
+    <h1>Store <em>Command</em> Centre</h1>
+    <p>Operations backend powering Luxe &amp; Lace orders, catalog, lookbook styling, Kenya fulfillment, WhatsApp alerts &amp; Luxe AI.</p>
+    <div class="actions">
+      <a class="btn-primary" href="/app">Open Admin Console &rarr;</a>
+      <a class="btn-secondary" href="${storefrontUrl}/ke">Visit Storefront</a>
+    </div>
+    <div class="foot">Authorized Team Access Only</div>
+  </main>
+</body>
+</html>`;
+}
+
+const serveBackendLandingPage = (
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+) => {
+  if (req.path !== "/" && req.originalUrl !== "/") {
+    next();
+    return;
+  }
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    next();
+    return;
+  }
+
+  res
+    .status(200)
+    .setHeader("Content-Type", "text/html; charset=utf-8")
+    .setHeader("Cache-Control", "public, max-age=300, s-maxage=3600")
+    .setHeader("X-Robots-Tag", "noindex, nofollow")
+    .send(renderBackendLandingHtml(req));
+};
+
 const verifyPaystackWebhook = (
   req: MedusaRequest,
   res: MedusaResponse,
@@ -140,6 +356,10 @@ const verifyCourierWebhook = (
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
   routes: [
+    {
+      matcher: "/",
+      middlewares: [serveBackendLandingPage],
+    },
     {
       matcher: "/admin",
       middlewares: [authorizeLuxeAdminRequest],

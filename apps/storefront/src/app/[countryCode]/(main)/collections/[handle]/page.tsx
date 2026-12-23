@@ -25,10 +25,28 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound()
   }
 
-  const metadata = {
-    title: `${collection.title} | Luxe & Lace`,
-    description: `${collection.title} collection`,
-  } as Metadata
+  const metadata: Metadata = {
+    title: `${collection.title}`,
+    description: `Shop the ${collection.title} collection at Luxe & Lace — discreet delivery across Kenya.`,
+    openGraph: {
+      title: `${collection.title} | Luxe & Lace`,
+      description: `Shop the ${collection.title} collection at Luxe & Lace — discreet delivery across Kenya.`,
+      images: [
+        {
+          url: "/opengraph-image.jpg",
+          width: 1200,
+          height: 630,
+          alt: `${collection.title} — Luxe & Lace`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${collection.title} | Luxe & Lace`,
+      description: `Shop the ${collection.title} collection at Luxe & Lace — discreet delivery across Kenya.`,
+      images: ["/twitter-image.jpg"],
+    },
+  }
 
   return metadata
 }

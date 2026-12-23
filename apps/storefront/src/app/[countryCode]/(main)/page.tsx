@@ -51,11 +51,38 @@ export async function generateMetadata(props: {
   const { countryCode } = await props.params
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
 
+  const homeUrl = `${origin}/${countryCode}`
+  const title = `${STORE_NAME} — Elevated Intimates & Essentials`
+  const description =
+    "Seamless comfort, scalloped lace & satin sleepwear designed for everyday confidence. Discreet delivery across Kenya with M-Pesa & card checkout."
+
   return {
-    title: STORE_NAME,
-    description: "Luxe & Lace.",
+    title: { absolute: title },
+    description,
+    openGraph: {
+      type: "website",
+      locale: "en_KE",
+      siteName: STORE_NAME,
+      url: homeUrl,
+      title,
+      description,
+      images: [
+        {
+          url: `${origin}/opengraph-image.jpg`,
+          width: 1200,
+          height: 630,
+          alt: title,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: [`${origin}/twitter-image.jpg`],
+    },
     alternates: {
-      canonical: `${origin}/${countryCode}`,
+      canonical: homeUrl,
       languages: {
         ...Object.fromEntries(
           listCountryCodes(regions).map((code) => [

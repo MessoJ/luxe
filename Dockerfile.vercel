@@ -16,7 +16,7 @@ RUN pnpm install --frozen-lockfile --filter @dtc/backend...
 COPY apps/backend ./apps/backend
 COPY assets/seed-media ./assets/seed-media
 
-RUN pnpm --filter @dtc/backend build
+RUN pnpm --filter @dtc/backend build && mkdir -p /app/apps/backend/.medusa/server/src/assets && cp -r /app/apps/backend/src/assets/* /app/apps/backend/.medusa/server/src/assets/
 
 WORKDIR /app/apps/backend/.medusa/server
 
