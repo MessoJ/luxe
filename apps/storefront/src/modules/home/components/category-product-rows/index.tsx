@@ -36,13 +36,7 @@ export default function CategoryProductRows({
   }
 
   return (
-    <section
-      className="border-t border-white/10 bg-[#120D0B] px-4 py-12 text-[#F7EFE6] md:px-10 md:py-16"
-      style={{
-        contentVisibility: "auto",
-        containIntrinsicSize: "auto 1400px",
-      }}
-    >
+    <section className="border-t border-white/10 bg-[#120D0B] px-4 py-12 text-[#F7EFE6] md:px-10 md:py-16">
       <div className="mx-auto max-w-[1280px] space-y-12">
         {rows.map((row) => (
           <div key={row.id}>

@@ -36,13 +36,7 @@ export default function NewArrivalsSection({
   const visibleProducts = products.slice(offset, offset + 4)
 
   return (
-    <section
-      className="border-t border-white/10 bg-[#100B09] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20"
-      style={{
-        contentVisibility: "auto",
-        containIntrinsicSize: "auto 620px",
-      }}
-    >
+    <section className="border-t border-white/10 bg-[#100B09] px-4 py-14 text-[#F7EFE6] md:px-10 md:py-20">
       <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
         <div className="relative flex min-h-[340px] flex-col justify-end overflow-hidden rounded-card border border-white/10 bg-[#1B130F] p-6 md:p-8 lg:col-span-5">
           {editorialImageUrl ? (
