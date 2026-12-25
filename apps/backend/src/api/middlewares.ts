@@ -352,6 +352,32 @@ const verifyCourierWebhook = (
   next();
 };
 
+const withPublicEdgeCache =
+  (cacheControl: string) =>
+  (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+    if (
+      (req.method !== "GET" && req.method !== "HEAD") ||
+      req.headers.authorization
+    ) {
+      next();
+      return;
+    }
+
+    const originalWriteHead = res.writeHead.bind(res);
+    res.writeHead = ((statusCode: number, ...args: unknown[]) => {
+      if (statusCode === 200) {
+        res.setHeader("Cache-Control", cacheControl);
+        res.setHeader("Vary", "x-publishable-api-key");
+      }
+      return (originalWriteHead as (...params: unknown[]) => MedusaResponse)(
+        statusCode,
+        ...args,
+      );
+    }) as typeof res.writeHead;
+
+    next();
+  };
+
 // The product index declares filterable `status` and `sales_channel_ids`, so
 // the route narrows it to published products in the key's sales channels.
 export default defineMiddlewares({
@@ -359,6 +385,78 @@ export default defineMiddlewares({
     {
       matcher: "/",
       middlewares: [serveBackendLandingPage],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/regions",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=300, s-maxage=86400, stale-while-revalidate=86400",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/product-categories",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=120, s-maxage=3600, stale-while-revalidate=86400",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/collections",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=120, s-maxage=3600, stale-while-revalidate=86400",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/shipping-policy",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=300, s-maxage=3600, stale-while-revalidate=86400",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/looks",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/storefront-settings",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/content-blocks",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+        ),
+      ],
+    },
+    {
+      method: ["GET"],
+      matcher: "/store/marketing/config",
+      middlewares: [
+        withPublicEdgeCache(
+          "public, max-age=60, s-maxage=300, stale-while-revalidate=3600",
+        ),
+      ],
     },
     {
       matcher: "/admin",

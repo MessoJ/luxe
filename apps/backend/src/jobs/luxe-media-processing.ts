@@ -64,5 +64,5 @@ export default async function processLuxeMediaAssets(
 
 export const config = {
   name: "luxe-media-processing",
-  schedule: "* * * * *",
+  schedule: "*/30 * * * *",
 }

@@ -38,7 +38,7 @@ export async function getActiveContentBlocks(
         : "/store/content-blocks",
       {
         cache: "force-cache",
-        next: { revalidate: 60, tags: ["content-blocks", "storefront"] },
+        next: { revalidate: 300, tags: ["content-blocks", "storefront"] },
       }
     )
     return response.content_blocks ?? []
@@ -53,7 +53,7 @@ export async function getPublicMarketingConfig(): Promise<PublicMarketingConfig 
       marketing?: PublicMarketingConfig
     }>("/store/marketing/config", {
       cache: "force-cache",
-      next: { revalidate: 60, tags: ["marketing-config", "storefront"] },
+      next: { revalidate: 300, tags: ["marketing-config", "storefront"] },
     })
     return response.marketing ?? null
   } catch {

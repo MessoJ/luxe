@@ -56,10 +56,16 @@ export const listProducts = async ({
     ...(await getAuthHeaders()),
   }
 
-  const next = {
-    ...(await getCacheOptions("products")),
-    revalidate: 60,
-  }
+  const next =
+    "authorization" in headers
+      ? {
+          ...(await getCacheOptions("products")),
+          revalidate: 60,
+        }
+      : {
+          tags: ["products", "storefront"],
+          revalidate: 300,
+        }
 
   return sdk.client
     .fetch<{ products: HttpTypes.StoreProduct[]; count: number }>(
@@ -97,7 +103,7 @@ export async function listProductsByIds({
   countryCode,
   productIds,
   cache = "no-store",
-  revalidate = 60,
+  revalidate = 300,
 }: {
   countryCode: string
   productIds: string[]

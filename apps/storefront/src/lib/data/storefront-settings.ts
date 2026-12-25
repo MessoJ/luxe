@@ -56,7 +56,7 @@ export async function getStorefrontSettings(): Promise<StorefrontSettings> {
     {
       method: "GET",
       cache: "force-cache",
-      next: { revalidate: 60, tags: ["storefront-settings", "storefront"] },
+      next: { revalidate: 300, tags: ["storefront-settings", "storefront"] },
     }
   )
 

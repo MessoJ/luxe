@@ -22,7 +22,7 @@ export async function getStoreShippingPolicy(): Promise<StoreShippingPolicy> {
   const response = await sdk.client.fetch<unknown>("/store/shipping-policy", {
     method: "GET",
     cache: "force-cache",
-    next: { revalidate: 60 },
+    next: { revalidate: 3600, tags: ["shipping-policy", "storefront"] },
   })
 
   return StoreShippingPolicySchema.parse(response)

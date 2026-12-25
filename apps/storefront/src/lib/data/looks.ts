@@ -79,7 +79,7 @@ export async function listPublishedLooks(): Promise<StoreLook[]> {
   const response = await sdk.client.fetch<unknown>("/store/looks", {
     method: "GET",
     cache: "force-cache",
-    next: { revalidate: 60, tags: ["looks", "storefront"] },
+    next: { revalidate: 300, tags: ["looks", "storefront"] },
   })
 
   return StoreLooksResponseSchema.parse(response).looks
